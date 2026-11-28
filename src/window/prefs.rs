@@ -346,17 +346,28 @@ impl AppWindow {
             tabs.append(Some(id), &name);
         }
         tabs.set_active_id(Some(&s.new_tabs));
-        tabs.set_tooltip_text(Some(
+        tabs.set_tooltip_text(Some(&tr(
             "After the current tab, in order: a folder opened in a new tab goes right after the current tab, and the next \
              ones after it, in the order opened, until you choose another tab; Ctrl+T adds a tab at the end.\n\
              Right after the current tab: each new tab goes right next to it, the newest first.",
-        ));
+        )));
         tabs.connect_changed(|c| {
             if let Some(id) = c.active_id() {
                 config::update(|s| s.new_tabs = id.to_string());
             }
         });
         f.option(&b, &tr("New tabs go:"), tabs.upcast_ref());
+        // Where New Tab opens (not a folder opened in a new tab: that one).
+        let tab_opens = opens_choice(
+            [tr("The same folder as the current tab"), tr("Your home folder"), tr("The folder of the last closed tab"), tr("This folder:")],
+            &s.tab_opens,
+            &s.tab_folder,
+            &tr("Select the folder for new tabs"),
+            |s, v| s.tab_opens = v,
+            |s, v| s.tab_folder = v,
+        );
+        tab_opens.set_tooltip_text(Some(&tr("For New Tab (Ctrl+T); a folder opened in a new tab is shown there as before")));
+        f.option(&b, &tr("New tabs open in:"), tab_opens.upcast_ref());
         f.head(&b, &tr("Split View"));
         let ffm = f.check(&tr("_Focus the pane under the mouse pointer"));
         ffm.set_tooltip_text(Some(&tr("With two panes open (F3), moving the pointer over a pane makes it the active one, without clicking (Shift+F3 switches this)")));
@@ -372,6 +383,29 @@ impl AppWindow {
         ffm.bind_property("active", &delay, "sensitive").sync_create().build();
         let after = f.inline(&b, &tr("After the pointer rests on it for"), &[delay.upcast_ref(), gtk::Label::new(Some("ms")).upcast_ref()]);
         after.set_margin_start(after.margin_start() + 24);
+        // Which pane stays when split view is turned off.
+        let keep = gtk::ComboBoxText::new();
+        keep.append(Some("active"), &tr("The pane in use"));
+        keep.append(Some("other"), &tr("The other pane"));
+        if !keep.set_active_id(Some(&s.split_keep)) {
+            keep.set_active_id(Some("active"));
+        }
+        keep.connect_changed(|c| {
+            if let Some(id) = c.active_id() {
+                config::update(|s| s.split_keep = id.to_string());
+            }
+        });
+        f.option(&b, &tr("When closing split view, keep:"), keep.upcast_ref());
+        // Where the extra pane opens.
+        let pane_opens = opens_choice(
+            [tr("The same folder as the pane in use"), tr("Your home folder"), tr("The folder it showed when last closed"), tr("This folder:")],
+            &s.split_opens,
+            &s.split_folder,
+            &tr("Select the folder for the extra pane"),
+            |s, v| s.split_opens = v,
+            |s, v| s.split_folder = v,
+        );
+        f.option(&b, &tr("The extra pane opens in:"), pane_opens.upcast_ref());
         f.head(&b, &tr("File Operations"));
         let own = setting_check(
             &tr("Show file operations in their own _window"),
@@ -384,6 +418,45 @@ impl AppWindow {
         f.head(&b, &tr("Trash"));
         let confirm = setting_check(&tr("Ask before moving files to the T_rash"), None, s.confirm_trash, |s, v| s.confirm_trash = v, |_| {});
         f.indent(&b, confirm.upcast_ref());
+        f.head(&b, &tr("Search"));
+        let sub = setting_check(
+            &tr("_Include subfolders"),
+            Some(&tr("A new search (Ctrl+F) also looks in the folders inside the open one, and in theirs. Each search can change it above its results: “include subfolders”.")),
+            s.search_subfolders,
+            |s, v| s.search_subfolders = v,
+            |_| {},
+        );
+        f.indent(&b, sub.upcast_ref());
+        f.head(&b, &tr("Archives"));
+        // The installed ones (and the one chosen, if it's gone since).
+        let archivers = gtk::ComboBoxText::new();
+        archivers.append(Some(""), &tr("Automatic"));
+        let mut any = false;
+        for cmd in util::ARCHIVERS {
+            let installed = glib::find_program_in_path(cmd).is_some();
+            any |= installed;
+            let name = util::archiver_name(cmd);
+            if installed {
+                archivers.append(Some(cmd), name);
+            } else if s.archiver == cmd {
+                archivers.append(Some(cmd), &fill(&tr("{name} (not installed)"), &[("name", &name)]));
+            }
+        }
+        if !archivers.set_active_id(Some(&s.archiver)) {
+            archivers.set_active_id(Some(""));
+        }
+        archivers.connect_changed(|c| {
+            if let Some(id) = c.active_id() {
+                config::update(|s| s.archiver = id.to_string());
+            }
+        });
+        f.option(&b, &tr("Archive manager:"), archivers.upcast_ref());
+        let hint = if any {
+            tr("For Extract Here and Compress. Automatic: the one set as the application for archives, else the first one installed.")
+        } else {
+            tr("For Extract Here and Compress, none is installed: Engrampa, File Roller, Xarchiver or Ark.")
+        };
+        f.indent(&b, hint_label(&hint).upcast_ref());
         f.head(&b, &tr("Other Programs"));
         let fm1 = f.check(&tr("Open folders when other programs _ask, also when Voyager isn't running"));
         fm1.set_tooltip_text(Some(&tr("“Show in folder” in web browsers, download lists and the like opens Voyager, with the file selected. While Voyager runs it does this anyway, unless another file manager that does it was there first; this lets programs start Voyager for it too.")));
@@ -1050,6 +1123,68 @@ fn edit_dialog(parent: &gtk::Window, title: &str) -> (gtk::Dialog, gtk::Grid) {
 }
 
 /// A dimmed explanation under a setting, wrapped.
+/// A choice of where something new opens (New Tab, split view's extra
+/// pane): `labels` for "same", "home", "last" and "folder", the last one
+/// with a folder button beside it, active only for it. `opens` and
+/// `folder` are the settings now; `set_opens` and `set_folder` store them.
+fn opens_choice(
+    labels: [String; 4],
+    opens: &str,
+    folder: &str,
+    title: &str,
+    set_opens: fn(&mut config::Settings, String),
+    set_folder: fn(&mut config::Settings, String),
+) -> gtk::Box {
+    let combo = gtk::ComboBoxText::new();
+    for (id, label) in ["same", "home", "last", "folder"].into_iter().zip(labels) {
+        combo.append(Some(id), &label);
+    }
+    if !combo.set_active_id(Some(opens)) {
+        combo.set_active_id(Some("same"));
+    }
+    let chooser = gtk::FileChooserButton::new(title, gtk::FileChooserAction::SelectFolder);
+    chooser.set_local_only(false);
+    let start = if folder.is_empty() { util::home_file().uri().to_string() } else { folder.to_string() };
+    let _ = chooser.set_current_folder_uri(&start);
+    // "This folder:" with none stored yet (a settings file edited by hand):
+    // the one the button shows, home, as it's what it says.
+    if opens == "folder" && folder.is_empty() {
+        config::update(|s| set_folder(s, start.clone()));
+    }
+    chooser.set_sensitive(opens == "folder");
+    // Stored when one is picked: file-set comes for a folder from the
+    // button's list (Home, File System, …) and from its dialog, and only
+    // then (current-folder-changed comes for neither; selection-changed
+    // also while it's set up, when a network place not mounted, or a
+    // folder gone, shows as another one, which isn't the one chosen).
+    chooser.connect_file_set(move |c| {
+        if let Some(uri) = c.uri().or_else(|| c.current_folder_uri()) {
+            config::update(|s| set_folder(s, uri.to_string()));
+        }
+    });
+    {
+        let chooser = chooser.clone();
+        let picked = !folder.is_empty();
+        combo.connect_changed(move |c| {
+            let Some(id) = c.active_id() else { return };
+            let id = id.to_string();
+            chooser.set_sensitive(id == "folder");
+            // The folder shown in the button, if none was picked yet.
+            let shown = chooser.uri().or_else(|| chooser.current_folder_uri()).map(|u| u.to_string());
+            config::update(|s| {
+                if id == "folder" && !picked {
+                    set_folder(s, shown.clone().unwrap_or_default());
+                }
+                set_opens(s, id.clone());
+            });
+        });
+    }
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    row.add(&combo);
+    row.add(&chooser);
+    row
+}
+
 fn hint_label(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
     l.set_xalign(0.0);
@@ -1457,7 +1592,6 @@ fn checksums_editor() -> gtk::Box {
     let reset = gtk::Button::with_mnemonic(&tr("Reset _Order"));
     reset.set_tooltip_text(Some(&tr("Put every checksum back in its usual place (which are offered stays as it is)")));
     {
-        let ol = ol.clone();
         reset.connect_clicked(move |_| {
             let order: Vec<String> = crate::checksums::ALL.iter().map(|a| a.id().to_string()).collect();
             config::update(|s| s.checksum_order = order.clone());
@@ -1501,7 +1635,6 @@ fn props_tabs_editor() -> gtk::Box {
     let reset = gtk::Button::with_mnemonic(&tr("Reset O_rder"));
     reset.set_tooltip_text(Some(&tr("Put every tab back in its usual place (which are shown stays as it is)")));
     {
-        let ol = ol.clone();
         reset.connect_clicked(move |_| {
             let order: Vec<String> = config::PROPS_TABS.iter().map(|t| t.to_string()).collect();
             config::update(|s| s.props_tab_order = order.clone());
@@ -1563,7 +1696,6 @@ pub(super) fn bookmark_editor(parent: &gtk::Window) -> gtk::Box {
         });
     }
     {
-        let save = save.clone();
         store.connect_row_deleted(move |_, _| save());
     }
     let sw = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
@@ -1572,7 +1704,6 @@ pub(super) fn bookmark_editor(parent: &gtk::Window) -> gtk::Box {
     sw.set_vexpand(true);
     let rm = gtk::Button::with_mnemonic(&tr("_Remove"));
     {
-        let tv = tv.clone();
         let store = store.clone();
         rm.connect_clicked(move |_| {
             if let Some((_, it)) = tv.selection().selected() {
@@ -1585,7 +1716,6 @@ pub(super) fn bookmark_editor(parent: &gtk::Window) -> gtk::Box {
     hint.set_xalign(0.0);
     let add = gtk::Button::with_mnemonic(&tr("_Add…"));
     {
-        let store = store.clone();
         let parent = parent.clone();
         add.connect_clicked(move |_| {
             let fc = gtk::FileChooserDialog::with_buttons(
@@ -1677,7 +1807,7 @@ fn keybindings_editor(parent: &gtk::Window, app: &gtk::Application) -> gtk::Box 
         }
     };
     let after = {
-        let (refill, tv, selected) = (refill.clone(), tv.clone(), selected.clone());
+        let (refill, tv, selected) = (refill, tv.clone(), selected.clone());
         move || {
             let keep = selected();
             refill();
@@ -1737,7 +1867,6 @@ fn keybindings_editor(parent: &gtk::Window, app: &gtk::Application) -> gtk::Box 
         btn_change.connect_clicked(move |_| change());
     }
     {
-        let change = change.clone();
         tv.connect_row_activated(move |_, _, _| change());
     }
     for (btn, clear) in [(&btn_clear, true), (&btn_reset, false)] {
@@ -1750,7 +1879,7 @@ fn keybindings_editor(parent: &gtk::Window, app: &gtk::Application) -> gtk::Box 
         });
     }
     {
-        let (app, after) = (app.clone(), after.clone());
+        let (app, after) = (app.clone(), after);
         btn_reset_all.connect_clicked(move |_| {
             keys::reset_all(&app);
             after();
@@ -1766,7 +1895,6 @@ fn keybindings_editor(parent: &gtk::Window, app: &gtk::Application) -> gtk::Box 
     };
     sync(None);
     {
-        let selected = selected.clone();
         tv.selection().connect_changed(move |_| sync(selected()));
     }
     let buttons = button_row(&[&btn_change, &btn_clear, &btn_reset], &[&btn_reset_all]);
@@ -1978,7 +2106,7 @@ fn list_editor<T: Clone + 'static>(parent: &gtk::Window, items: Vec<T>, spec: Li
     }
     // Buttons that need a selected item.
     let sync = {
-        let (edit, remove, up, down, list) = (edit.clone(), remove.clone(), up.clone(), down.clone(), list.clone());
+        let (edit, remove, up, down, list) = (edit.clone(), remove.clone(), up.clone(), down.clone(), list);
         move |sel: Option<usize>| {
             let n = list.borrow().len();
             edit.set_sensitive(sel.is_some());

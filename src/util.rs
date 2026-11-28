@@ -251,6 +251,16 @@ pub fn save_settings(kf: &glib::KeyFile, path: &std::path::Path) {
     }
 }
 
+/// Voyager's version with its build (see build.rs), as About and --version
+/// show it, for bug reports: "1.0.0-dev (r142, 6a7d287)" when built in a git
+/// checkout (a release too), "1.0.0" from sources without one.
+pub fn version() -> String {
+    match env!("VOYAGER_BUILD") {
+        "" => env!("CARGO_PKG_VERSION").to_string(),
+        build => format!("{} ({build})", env!("CARGO_PKG_VERSION")),
+    }
+}
+
 /// Voyager's own icon (`voyager`, installed in the hicolor theme), or the icon
 /// theme's file manager icon where it isn't installed, as when run from the
 /// build folder.
@@ -584,30 +594,127 @@ pub fn terminal_command() -> Option<String> {
     ])
 }
 
+/// The archive manager for Extract Here and Compress: the one chosen in
+/// Preferences, if it's installed; else ("Automatic") the one set as the
+/// application for archives (zip), if it's one of these, else the first
+/// installed, KDE's Ark first on KDE.
 pub fn archiver_command() -> Option<String> {
-    find_program(&["engrampa", "file-roller", "xarchiver"])
+    let chosen = crate::config::with(|s| s.archiver.clone());
+    if ARCHIVERS.contains(&chosen.as_str()) && glib::find_program_in_path(&chosen).is_some() {
+        return Some(chosen);
+    }
+    let default = gio::AppInfo::default_for_type("application/zip", false)
+        .map(|a| a.executable())
+        .and_then(|e| e.file_name().map(|n| n.to_string_lossy().into_owned()));
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    choose_archiver(default.as_deref(), &desktop, |p| glib::find_program_in_path(p).is_some()).map(str::to_string)
 }
 
+/// The archive managers Voyager can use, by command.
+pub const ARCHIVERS: [&str; 4] = ["engrampa", "file-roller", "xarchiver", "ark"];
+
+/// An archive manager's name, for Preferences.
+pub fn archiver_name(command: &str) -> &str {
+    match command {
+        "engrampa" => "Engrampa",
+        "file-roller" => "File Roller",
+        "xarchiver" => "Xarchiver",
+        "ark" => "Ark",
+        other => other,
+    }
+}
+
+fn choose_archiver(default: Option<&str>, desktop: &str, installed: impl Fn(&str) -> bool) -> Option<&'static str> {
+    if let Some(d) = default.and_then(|d| ARCHIVERS.iter().find(|a| **a == d)) {
+        if installed(d) {
+            return Some(d);
+        }
+    }
+    let kde = desktop.split(':').any(|d| d == "KDE");
+    let order = if kde { ["ark", "engrampa", "file-roller", "xarchiver"] } else { ARCHIVERS };
+    order.into_iter().find(|a| installed(a))
+}
+
+/// The command lines for Extract Here (`extract`) or Compress with `tool`
+/// on `paths`: one, but for Ark's Extract Here one for each folder the
+/// archives are in (from search results, say): Ark extracts next to the
+/// first archive it's given (--autodestination), the others next to each.
+pub fn archive_runs(tool: &str, extract: bool, paths: Vec<std::ffi::OsString>) -> Vec<Vec<std::ffi::OsString>> {
+    if tool != "ark" || !extract {
+        return vec![archive_argv(tool, extract, paths)];
+    }
+    let mut groups: Vec<(Option<std::path::PathBuf>, Vec<std::ffi::OsString>)> = vec![];
+    for p in paths {
+        let parent = std::path::Path::new(&p).parent().map(|d| d.to_path_buf());
+        match groups.iter_mut().find(|(d, _)| *d == parent) {
+            Some((_, g)) => g.push(p),
+            None => groups.push((parent, vec![p])),
+        }
+    }
+    groups.into_iter().map(|(_, g)| archive_argv(tool, extract, g)).collect()
+}
+
+/// The command line for Extract Here (`extract`) or Compress with `tool`
+/// (as archiver_command found it) on `paths`.
+pub fn archive_argv(tool: &str, extract: bool, paths: Vec<std::ffi::OsString>) -> Vec<std::ffi::OsString> {
+    let flags: &[&str] = match (tool, extract) {
+        // Next to the archive, in a folder of its name unless it holds just
+        // one file or folder, as the others' --extract-here.
+        ("ark", true) => &["--batch", "--autodestination", "--autosubfolder"],
+        // Asks for the archive's name and type in Ark's dialog (without
+        // --dialog, --add wants a name or --autofilename).
+        ("ark", false) => &["--changetofirstpath", "--add", "--dialog"],
+        (_, true) => &["--extract-here"],
+        ("xarchiver", false) => &["--compress"],
+        (_, false) => &["--add"],
+    };
+    std::iter::once(tool.into()).chain(flags.iter().map(|f| f.into())).chain(paths).collect()
+}
+
+/// Whether files of `ctype` are archives (for Extract Here, and custom
+/// actions for archives). By name, with the names older MIME databases give
+/// some too (.bz2 was application/x-bzip before shared-mime-info 2.3, .iso
+/// application/x-cd-image and x-iso9660-image before vnd.efi.iso), not by
+/// what a type is a kind of: OpenDocument and Office files are zip files.
 pub fn is_archive(ctype: &str) -> bool {
     const T: &[&str] = &[
         "application/zip",
         "application/x-tar",
         "application/x-compressed-tar",
         "application/x-bzip-compressed-tar",
+        "application/x-bzip2-compressed-tar",
         "application/x-xz-compressed-tar",
         "application/x-zstd-compressed-tar",
+        "application/x-lz4-compressed-tar",
+        "application/x-lzma-compressed-tar",
+        "application/x-lzip-compressed-tar",
+        "application/x-7z-compressed-tar",
+        "application/x-tarz",
+        "application/x-tzo",
         "application/x-7z-compressed",
         "application/vnd.rar",
         "application/x-rar",
+        "application/x-rar-compressed",
         "application/gzip",
         "application/x-bzip",
+        "application/x-bzip2",
         "application/x-xz",
+        "application/zstd",
+        "application/x-lz4",
         "application/x-lzma",
+        "application/x-lzip",
+        "application/x-lzop",
+        "application/x-compress",
         "application/x-cpio",
+        "application/x-archive",
+        "application/x-arj",
+        "application/vnd.ms-cab-compressed",
         "application/x-rpm",
         "application/vnd.debian.binary-package",
         "application/x-deb",
+        "application/vnd.efi.iso",
         "application/x-iso9660-image",
+        "application/x-cd-image",
         "application/java-archive",
     ];
     T.contains(&ctype)
@@ -1026,6 +1133,77 @@ pub fn preview_on(mode: &str, file: &gio::File) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn archives_by_their_type() {
+        // What GIO names them, by their file names (shared-mime-info 2.5).
+        for name in [
+            "a.zip", "a.tar", "a.tar.gz", "a.tgz", "a.tar.bz2", "a.bz2", "a.tar.xz", "a.xz", "a.tar.zst", "a.zst", "a.7z", "a.rar", "a.gz",
+            "a.lz4", "a.tar.lz4", "a.lzma", "a.tar.lzma", "a.lz", "a.tar.lz", "a.tar.Z", "a.Z", "a.cpio", "a.rpm", "a.deb", "a.iso", "a.jar",
+            "a.cab", "a.arj",
+        ] {
+            let ctype = guess_content_type(name);
+            // (A MIME database that doesn't know the name says so; the
+            // names older ones gave are checked below.)
+            if ctype != "application/octet-stream" {
+                assert!(is_archive(&ctype), "{name}: {ctype}");
+            }
+        }
+        for ctype in ["application/x-bzip", "application/x-bzip-compressed-tar", "application/x-iso9660-image", "application/x-cd-image", "application/x-rar"] {
+            assert!(is_archive(ctype), "{ctype}");
+        }
+        // Zip files inside, not archives to people.
+        for name in ["a.odt", "a.docx", "a.xlsx", "a.epub", "a.txt", "a.png", "a.pdf"] {
+            let ctype = guess_content_type(name);
+            assert!(!is_archive(&ctype), "{name}: {ctype}");
+        }
+        assert!(!is_archive("inode/directory") && !is_archive(""));
+    }
+
+    #[test]
+    fn archive_managers_have_names() {
+        for a in ARCHIVERS {
+            let name = archiver_name(a);
+            assert!(name != a && name.starts_with(char::is_uppercase), "{a}: {name}");
+        }
+        assert_eq!(archiver_name("peazip"), "peazip");
+    }
+
+    #[test]
+    fn archiver_set_for_archives_else_the_first_installed() {
+        let all = |_: &str| true;
+        assert_eq!(choose_archiver(Some("ark"), "MATE", all), Some("ark"), "the one set for archives");
+        assert_eq!(choose_archiver(Some("file-roller"), "KDE", all), Some("file-roller"));
+        assert_eq!(choose_archiver(None, "MATE", all), Some("engrampa"), "else the first");
+        assert_eq!(choose_archiver(Some("peazip"), "KDE", all), Some("ark"), "on KDE Ark first");
+        assert_eq!(choose_archiver(None, "ubuntu:KDE", all), Some("ark"));
+        assert_eq!(choose_archiver(Some("ark"), "X-Cinnamon", |p| p != "ark"), Some("engrampa"), "the one set, but not installed");
+        assert_eq!(choose_archiver(None, "GNOME", |p| p == "xarchiver"), Some("xarchiver"));
+        assert_eq!(choose_archiver(None, "GNOME", |_| false), None);
+    }
+
+    #[test]
+    fn archive_command_lines() {
+        let words = |tool: &str, extract: bool| -> Vec<String> {
+            archive_argv(tool, extract, vec!["/a/b.zip".into()]).into_iter().map(|w| w.to_string_lossy().into_owned()).collect()
+        };
+        assert_eq!(words("ark", true), ["ark", "--batch", "--autodestination", "--autosubfolder", "/a/b.zip"]);
+        assert_eq!(words("ark", false), ["ark", "--changetofirstpath", "--add", "--dialog", "/a/b.zip"]);
+        assert_eq!(words("engrampa", true), ["engrampa", "--extract-here", "/a/b.zip"]);
+        assert_eq!(words("xarchiver", false), ["xarchiver", "--compress", "/a/b.zip"]);
+        assert_eq!(words("file-roller", false), ["file-roller", "--add", "/a/b.zip"]);
+        // Ark's Extract Here: once per folder, the archives in their order.
+        let runs = |tool: &str, extract: bool, paths: &[&str]| -> Vec<String> {
+            archive_runs(tool, extract, paths.iter().map(|p| p.into()).collect())
+                .into_iter()
+                .map(|r| r.into_iter().map(|w| w.to_string_lossy().into_owned()).collect::<Vec<_>>().join(" "))
+                .collect()
+        };
+        let three = ["/a/1.zip", "/b/2.zip", "/a/3.zip"];
+        assert_eq!(runs("ark", true, &three), ["ark --batch --autodestination --autosubfolder /a/1.zip /a/3.zip", "ark --batch --autodestination --autosubfolder /b/2.zip"]);
+        assert_eq!(runs("engrampa", true, &three), ["engrampa --extract-here /a/1.zip /b/2.zip /a/3.zip"], "the others extract each next to itself");
+        assert_eq!(runs("ark", false, &three).len(), 1, "Compress: one archive of them all");
+    }
 
     #[test]
     fn tab_order_kept_for_tabs_not_shown() {

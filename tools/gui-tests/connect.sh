@@ -37,11 +37,12 @@ gt_key alt+b; gt_key alt+n; gt_type "Nowhere"
 gt_key Return; sleep 3; gt_quiet
 gt_check "bookmarked under its name" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/bookmarks" 2>/dev/null)" "sftp://127.0.0.1:1/srv Nowhere"
 w=$(gt_a11y window-labels | tr '\n' '|')
+# shellcheck disable=SC1111  # Voyager's own quotes, as in its message
 case "$w" in *"Could not open “sftp://127.0.0.1:1/srv”"*) s=yes ;; *) s="no: $w" ;; esac
 gt_check "a server that refuses: the window says so" "$s" "yes"
 
 if [ -n "$VOYAGER_TEST_SFTP" ]; then
-  gt_key ctrl+l; gt_type "sftp://$VOYAGER_TEST_SFTP/"; gt_key Return; sleep 4; gt_quiet
+  gt_go "sftp://$VOYAGER_TEST_SFTP/" 4
   w=$(gt_a11y window-labels | tr '\n' '|')
   case "$w" in *"|$VOYAGER_TEST_SFTP|"*) s=yes ;; *) s="no: $w" ;; esac
   gt_check "sftp://$VOYAGER_TEST_SFTP/ mounted (in the side pane)" "$s" "yes"
@@ -51,7 +52,7 @@ if [ -n "$VOYAGER_TEST_SFTP" ]; then
 fi
 
 if [ -n "$VOYAGER_TEST_SMB" ]; then
-  gt_key ctrl+l; gt_type "smb://$VOYAGER_TEST_SMB"; gt_key Return; sleep 3
+  gt_go "smb://$VOYAGER_TEST_SMB" 3
   l=$(labels)
   gt_check "smb://: GTK asks for the password" "$(has "$l" "Authentication Required")" "yes"
   gt_key Escape; sleep 2; gt_quiet

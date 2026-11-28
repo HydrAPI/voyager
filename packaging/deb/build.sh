@@ -26,6 +26,12 @@ install -Dm644 data/io.github.HydrAPI.Voyager.metainfo.xml "$stage/usr/share/met
 for mo in target/release/locale/*/LC_MESSAGES/voyager.mo; do
     [ -e "$mo" ] && install -Dm644 "$mo" "$stage/usr/share/locale/${mo#target/release/locale/}"
 done
+# The manual's pages build.rs made from docs/manual.
+# Never a package without them (the loop below would pass without any).
+test -f target/release/manual/en/index.html
+find target/release/manual -type f | while read -r f; do
+    install -Dm644 "$f" "$stage/usr/share/voyager/${f#target/release/}"
+done
 install -Dm644 README.md "$stage/usr/share/doc/voyager/README.md"
 # Debian keeps the GPL's text in base-files' /usr/share/common-licenses.
 cat > "$stage/usr/share/doc/voyager/copyright" <<EOF
@@ -66,7 +72,7 @@ Maintainer: ${DEB_MAINTAINER:-HydrAPI <245955427+HydrAPI@users.noreply.github.co
 Installed-Size: $(du -sk --exclude=DEBIAN "$stage" | cut -f1)
 Depends: ${depends}
 Recommends: gvfs, bubblewrap
-Suggests: gvfs-backends, ffmpegthumbnailer | ffmpeg, mediainfo, engrampa | file-roller | xarchiver
+Suggests: gvfs-backends, ffmpegthumbnailer | ffmpeg, mediainfo, engrampa | file-roller | xarchiver | ark
 Section: utils
 Priority: optional
 Description: fast graphical file manager

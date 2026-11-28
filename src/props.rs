@@ -83,22 +83,93 @@ pub fn show(parent: &gtk::Window, files: Vec<gio::File>) {
     if files.is_empty() {
         return;
     }
-    let dialog = gtk::Dialog::with_buttons(
-        Some(&if files.len() == 1 {
-            fill(&tr("{name} Properties"), &[("name", &util::display_name(&files[0]))])
-        } else {
-            fill(&trn("Properties of {n} item", "Properties of {n} items", files.len() as u64), &[("n", &files.len())])
-        }),
-        Some(parent),
-        gtk::DialogFlags::DESTROY_WITH_PARENT,
-        &[(tr("_Close").as_str(), gtk::ResponseType::Close)],
-    );
+    let dialog = gtk::Dialog::with_buttons(None, Some(parent), gtk::DialogFlags::DESTROY_WITH_PARENT, &[(tr("_Close").as_str(), gtk::ResponseType::Close)]);
     // Wide enough for the Emblems page's columns, which fill in later (see fill).
     dialog.set_default_size(620, -1);
     dialog.connect_response(|d, _| d.close());
-    let nb = gtk::Notebook::new();
-    nb.set_border_width(6);
-    dialog.content_area().pack_start(&nb, true, true, 0);
+    // The tab last chosen (by a click or a key), kept for items dropped in.
+    let chosen: Rc<std::cell::RefCell<Option<String>>> = Rc::default();
+    // (Kept with the window for the note field, which passes files dropped
+    // on it to the window: see file_drops_to_window.)
+    unsafe { dialog.set_data(CHOSEN, chosen.clone()) };
+    if !show_items(&dialog, files, &chosen) {
+        util::error_dialog(Some(parent), &tr("Could not read properties"), &tr("The file may have been removed."));
+        dialog.close();
+        return;
+    }
+    // Items dragged into the window are shown in it instead, on the tab
+    // chosen before if they have it (Media Info of one video, then of the
+    // next): no window to close and open again for each.
+    dialog.drag_dest_set(gtk::DestDefaults::ALL, &[gtk::TargetEntry::new("text/uri-list", gtk::TargetFlags::empty(), 0)], gdk::DragAction::COPY | gdk::DragAction::MOVE | gdk::DragAction::LINK);
+    dialog.connect_drag_data_received(|d, _, _, _, data, _, _| show_dropped(d, data));
+    dialog.show_all();
+}
+
+/// Where a Properties window keeps the tab chosen last (see show).
+const CHOSEN: &str = "voyager-props-chosen";
+
+/// Items dropped into the window (on it or its note field): shown in it.
+fn show_dropped(dialog: &gtk::Dialog, data: &gtk::SelectionData) {
+    let files: Vec<gio::File> = data.uris().iter().filter(|u| shows_properties(u)).map(|u| gio::File::for_uri(u)).collect();
+    let Some(chosen) = (unsafe { dialog.data::<Rc<std::cell::RefCell<Option<String>>>>(CHOSEN) }).map(|c| unsafe { c.as_ref() }.clone()) else { return };
+    if !files.is_empty() && !show_items(dialog, files, &chosen) {
+        util::error_dialog(Some(dialog.upcast_ref()), &tr("Could not read properties"), &tr("The file may have been removed."));
+    }
+}
+
+/// Whether a dropped link is for Properties: not a web page's (a link
+/// dragged out of a web browser), which has none, and looked up as a file
+/// would be a download while the window waits.
+fn shows_properties(uri: &str) -> bool {
+    let scheme = uri.split_once(':').map_or("", |(s, _)| s).to_ascii_lowercase();
+    scheme != "http" && scheme != "https"
+}
+
+/// The note field passes files dropped on it to the window, as the rest of
+/// the window takes them: it took the drop itself, wanting only text, and
+/// nothing happened. (Its own drops can't just be turned off: it sets them
+/// up again whenever its text changes.) Text dropped on it is its own.
+fn file_drops_to_window(view: &gtk::TextView, dialog: &gtk::Dialog) {
+    let files = |ctx: &gdk::DragContext| ctx.list_targets().iter().any(|t| t.name() == "text/uri-list");
+    view.connect_drag_motion(move |_, ctx, _, _, time| {
+        if !files(ctx) {
+            return false;
+        }
+        ctx.drag_status(gdk::DragAction::COPY, time);
+        true
+    });
+    view.connect_drag_drop(move |v, ctx, _, _, time| {
+        if !files(ctx) {
+            return false;
+        }
+        // GTK hands over only data the field's list of targets names: for
+        // this drop, files too (the field makes the list anew as it likes).
+        let uris = gdk::Atom::intern("text/uri-list");
+        if let Some(list) = v.drag_dest_get_target_list() {
+            list.add(&uris, 0, 0);
+        }
+        v.drag_get_data(ctx, &uris, time);
+        true
+    });
+    let d = dialog.downgrade();
+    view.connect_drag_data_received(move |v, ctx, _, _, data, _, time| {
+        if data.target().name() != "text/uri-list" {
+            return;
+        }
+        v.stop_signal_emission_by_name("drag-data-received");
+        ctx.drag_finish(true, false, time);
+        if let Some(d) = d.upgrade() {
+            // Once the drop is over: the field goes with the tab.
+            let data = data.clone();
+            glib::idle_add_local_once(move || show_dropped(&d, &data));
+        }
+    });
+}
+
+/// Fills `dialog` with the properties of `files` (replacing what it
+/// showed), on the tab `chosen` if they have it. False if none can be read
+/// (vanished): then it shows what it did.
+fn show_items(dialog: &gtk::Dialog, files: Vec<gio::File>, chosen: &Rc<std::cell::RefCell<Option<String>>>) -> bool {
 
     // Not the metadata (emblems, notes, a custom icon): metadata.rs reads
     // it, and the pages that show it are filled when it comes.
@@ -112,9 +183,23 @@ pub fn show(parent: &gtk::Window, files: Vec<gio::File>) {
         })
         .unzip();
     if infos.is_empty() {
-        util::error_dialog(Some(parent), &tr("Could not read properties"), &tr("The file may have been removed."));
-        return;
+        return false;
     }
+    dialog.set_title(&if files.len() == 1 {
+        fill(&tr("{name} Properties"), &[("name", &util::display_name(&files[0]))])
+    } else {
+        fill(&trn("Properties of {n} item", "Properties of {n} items", files.len() as u64), &[("n", &files.len())])
+    });
+    // What it showed goes: its tabs end what they had going (a note being
+    // typed is saved, checksums being worked out stop).
+    for old in dialog.content_area().children().into_iter().filter(|c| c.is::<gtk::Notebook>()) {
+        unsafe { old.destroy() };
+    }
+    let nb = gtk::Notebook::new();
+    nb.set_border_width(6);
+    dialog.content_area().pack_start(&nb, true, true, 0);
+    // Gone when other items are shown (see the metadata, below).
+    let shown_still = nb.downgrade();
 
     let img = gtk::Image::new();
     if let Some(pb) = icons::icon_pixbuf(icons::item_icon(&infos[0], &[]).as_ref(), 64) {
@@ -126,7 +211,7 @@ pub fn show(parent: &gtk::Window, files: Vec<gio::File>) {
     let shown = |id: &str| !hidden.iter().any(|h| h == id);
     // Each item's metadata, once read.
     let metas: Rc<std::cell::RefCell<Option<Vec<Meta>>>> = Rc::default();
-    add_page(&nb, &basic_page(&dialog, &files, &infos, &img, &metas), "basic", &tr("Basic"));
+    add_page(&nb, &basic_page(dialog, &files, &infos, &img, &metas), "basic", &tr("Basic"));
     // Filled once the metadata is read (below).
     let emblems_slot = reading_page();
     if shown("emblems") {
@@ -134,11 +219,11 @@ pub fn show(parent: &gtk::Window, files: Vec<gio::File>) {
     }
     let notes_slot = reading_page();
     if shown("permissions") && infos.iter().all(|i| i.has_attribute("unix::mode")) {
-        add_page(&nb, &permissions_page(&dialog, &files, &infos), "permissions", &tr("Permissions"));
+        add_page(&nb, &permissions_page(dialog, &files, &infos), "permissions", &tr("Permissions"));
     }
     if shown("open-with") && files.len() == 1 && infos[0].file_type() != gio::FileType::Directory {
         if let Some(ctype) = util::info_content_type(&infos[0]) {
-            add_page(&nb, &open_with_page(&dialog, &infos[0], &ctype), "open-with", &tr("Open With"));
+            add_page(&nb, &open_with_page(dialog, &infos[0], &ctype), "open-with", &tr("Open With"));
         }
     }
     if shown("notes") && files.len() == 1 {
@@ -146,11 +231,18 @@ pub fn show(parent: &gtk::Window, files: Vec<gio::File>) {
     }
     // The metadata read in the background; then the pages that show it.
     {
-        let (d, files, img, info, metas) = (dialog.clone(), files.clone(), img.clone(), infos[0].clone(), metas.clone());
+        let (d, files, img, info, metas) = (dialog.clone(), files.clone(), img, infos[0].clone(), metas);
         crate::metadata::read_items(files.iter().map(|f| f.uri().to_string()).collect(), move |found| {
+            // Read for items no longer shown (others dropped in meanwhile):
+            // their tabs are gone.
+            if shown_still.upgrade().is_none_or(|nb| nb.parent().is_none()) {
+                return;
+            }
             let found: Vec<Meta> = found.into_iter().map(|(_, m)| m).collect();
             replace_contents(&emblems_slot, &emblems_page(&d, &files, found.iter().map(|m| m.emblems.clone()).collect()));
             replace_contents(&notes_slot, &notes_page(&d, &files[0], &found.first().map(|m| m.note.clone()).unwrap_or_default()));
+            // (Filled after the rest: their fields too.)
+            no_drops_in_fields(emblems_slot.upcast_ref());
             if let Some(pb) = found.first().and_then(|m| icons::icon_pixbuf(icons::item_icon(&m.applied_to(&info), &[]).as_ref(), 64)) {
                 img.set_from_pixbuf(Some(&pb));
             }
@@ -168,14 +260,48 @@ pub fn show(parent: &gtk::Window, files: Vec<gio::File>) {
 
     // ------------------------------------------------------------ Checksums
     if shown("checksums") && files.len() == 1 && infos[0].file_type() == gio::FileType::Regular {
-        let page = checksums_page(&dialog, &files[0], infos[0].size().max(0) as u64);
+        let page = checksums_page(&files[0], infos[0].size().max(0) as u64);
         add_page(&nb, &page, "checksums", &tr("Checksums"));
     }
 
     // Draggable into another order, which is kept, as in Rename All.
     util::order_tabs(&nb, config::get().props_tab_order, |order| config::update(|s| s.props_tab_order = order));
     hide_tabs_by_right_click(&nb);
-    dialog.show_all();
+    nb.show_all();
+    // Its look worked out again: made in a window already shown (an item
+    // dropped in), its pages kept the look of a book without tabs (no
+    // page background, in Adwaita and others) when the tabs came.
+    nb.reset_style();
+    // The name field takes no drops: a file dropped on it went to it, which
+    // takes only text, and nothing happened. Dropped there, it's now the
+    // window's (typing and pasting are as before).
+    no_drops_in_fields(nb.upcast_ref());
+    // The tab chosen before, if these items have it (else Basic, the first,
+    // and the choice is kept for the next ones that have it).
+    if let Some(want) = chosen.borrow().clone() {
+        if let Some(i) = (0..nb.n_pages()).find(|&i| nb.nth_page(Some(i)).is_some_and(|p| p.widget_name() == want)) {
+            nb.set_current_page(Some(i));
+        }
+    }
+    // From now on (adding the tabs selected the first one by itself).
+    let chosen = chosen.clone();
+    nb.connect_switch_page(move |_, page, _| {
+        *chosen.borrow_mut() = Some(page.widget_name().to_string());
+    });
+    true
+}
+
+/// `w` and what's in it: text entries take no drops (see show_items; the
+/// note field passes them on, see file_drops_to_window).
+fn no_drops_in_fields(w: &gtk::Widget) {
+    if w.is::<gtk::Entry>() {
+        w.drag_dest_unset();
+    }
+    if let Some(c) = w.downcast_ref::<gtk::Container>() {
+        for child in c.children() {
+            no_drops_in_fields(&child);
+        }
+    }
 }
 
 /// The Basic tab: the icon (a click picks another), the name (editable for
@@ -368,7 +494,7 @@ fn permissions_page(dialog: &gtk::Dialog, files: &[gio::File], infos: &[gio::Fil
     update_octal();
     // A check box for one permission bit, flipping it in every file.
     let bit_box = {
-        let (modes, files, update_octal, d) = (modes.clone(), files_rc.clone(), update_octal.clone(), dialog.clone());
+        let (modes, files, update_octal, d) = (modes.clone(), files_rc.clone(), update_octal, dialog.clone());
         move |bit: u32, label: Option<&str>| -> gtk::CheckButton {
             let cb = match label {
                 Some(l) => gtk::CheckButton::with_label(l),
@@ -443,7 +569,7 @@ fn permissions_page(dialog: &gtk::Dialog, files: &[gio::File], infos: &[gio::Fil
         grid.pack_start(&apply, false, false, 0);
         grid.pack_start(&done, true, true, 0);
         pg.attach(&grid, 0, r, 4, 1);
-        let (modes, files, d) = (modes.clone(), files_rc.clone(), dialog.clone());
+        let (modes, files, d) = (modes, files_rc, dialog.clone());
         apply.connect_clicked(move |b| {
             let dirs: Vec<(std::path::PathBuf, u32)> = files
                 .iter()
@@ -520,7 +646,6 @@ fn open_with_page(dialog: &gtk::Dialog, info: &gio::FileInfo, ctype: &str) -> gt
     let set_btn = gtk::Button::with_mnemonic(&tr("_Set as Default"));
     set_btn.set_halign(gtk::Align::End);
     {
-        let w = w.clone();
         let ctype = ctype.to_string();
         let d = dialog.clone();
         set_btn.connect_clicked(move |_| {
@@ -540,7 +665,7 @@ fn open_with_page(dialog: &gtk::Dialog, info: &gio::FileInfo, ctype: &str) -> gt
 /// buttons wait), with a progress bar, the time left and Cancel; Copy puts
 /// the result on the clipboard. Calculate All works out all those without a
 /// result (all again if each has one) in a single read of the file.
-fn checksums_page(dialog: &gtk::Dialog, file: &gio::File, size: u64) -> gtk::Box {
+fn checksums_page(file: &gio::File, size: u64) -> gtk::Box {
     use crate::checksums;
     let page = gtk::Box::new(gtk::Orientation::Vertical, 12);
     page.set_border_width(12);
@@ -577,10 +702,10 @@ fn checksums_page(dialog: &gtk::Dialog, file: &gio::File, size: u64) -> gtk::Box
             }
         });
     }
-    // Closing the window stops what's running.
+    // Closing the window, or showing other items in it, stops what's running.
     {
         let running = running.clone();
-        dialog.connect_destroy(move |_| {
+        page.connect_destroy(move |_| {
             if let Some(c) = running.borrow().as_ref() {
                 c.cancel();
             }
@@ -635,7 +760,7 @@ fn checksums_page(dialog: &gtk::Dialog, file: &gio::File, size: u64) -> gtk::Box
     all.set_tooltip_text(Some(&tr("Work out every checksum above that has no result yet (all of them again if each has one), reading the file only once")));
     all.set_halign(gtk::Align::End);
     {
-        let (running, buttons, bar, progress_row, rows) = (running.clone(), calc_buttons.clone(), bar.clone(), progress_row.clone(), rows.clone());
+        let (running, buttons, bar, progress_row, rows) = (running, calc_buttons.clone(), bar, progress_row.clone(), rows);
         let uri = file.uri().to_string();
         all.connect_clicked(move |_| {
             let rows = rows.borrow();
@@ -1342,6 +1467,7 @@ fn emblems_page(dialog: &gtk::Dialog, files: &[gio::File], keywords: Vec<Vec<Str
 /// saved as it's typed. Items with one get the note emblem.
 fn notes_page(dialog: &gtk::Dialog, file: &gio::File, note: &str) -> gtk::Widget {
     let view = gtk::TextView::new();
+    file_drops_to_window(&view, dialog);
     view.set_wrap_mode(gtk::WrapMode::WordChar);
     view.set_left_margin(6);
     view.set_right_margin(6);
@@ -1350,7 +1476,7 @@ fn notes_page(dialog: &gtk::Dialog, file: &gio::File, note: &str) -> gtk::Widget
     buffer.set_text(note);
     let saved = Rc::new(std::cell::RefCell::new(buffer.text(&buffer.start_iter(), &buffer.end_iter(), false).map(|t| t.to_string()).unwrap_or_default()));
     let save = {
-        let (file, buffer, saved, d) = (file.clone(), buffer.clone(), saved.clone(), dialog.clone());
+        let (file, buffer, saved, d) = (file.clone(), buffer.clone(), saved, dialog.clone());
         Rc::new(move || {
             let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false).map(|t| t.to_string()).unwrap_or_default();
             if *saved.borrow() == text {
@@ -1378,7 +1504,8 @@ fn notes_page(dialog: &gtk::Dialog, file: &gio::File, note: &str) -> gtk::Widget
             })));
         });
     }
-    dialog.connect_destroy(move |_| {
+    // (Also when other items are shown in the window: the tab goes then.)
+    view.connect_destroy(move |_| {
         if let Some(id) = pending.take() {
             id.remove();
         }
@@ -1414,6 +1541,26 @@ extern "C" {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mount_roots() {
+        use super::is_mount_root;
+        assert!(is_mount_root(&gio::File::for_path("/")));
+        // /proc is a file system of its own; a folder in target/ isn't one.
+        assert!(is_mount_root(&gio::File::for_path("/proc")));
+        let d = crate::testutil::TestDir::new("mountroot");
+        assert!(!is_mount_root(&gio::File::for_path(&d.0)));
+    }
+
+    #[test]
+    fn web_links_have_no_properties() {
+        use super::shows_properties;
+        assert!(shows_properties("file:///home/u/a.mp4"));
+        assert!(shows_properties("sftp://host/srv/a.txt"));
+        assert!(shows_properties("trash:///a"));
+        assert!(!shows_properties("https://example.org/a.html"));
+        assert!(!shows_properties("HTTP://example.org/"));
+    }
+
     #[test]
     fn digits_grouped_by_three() {
         for (n, want) in [(0, "0"), (999, "999"), (1000, "1,000"), (123456, "123,456"), (1234567, "1,234,567"), (u64::MAX, "18,446,744,073,709,551,615")] {

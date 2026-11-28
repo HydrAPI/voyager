@@ -106,8 +106,9 @@ struct Worker {
     /// The destination is FAT32: no file of 4 GB or more.
     fat32: bool,
     /// Originals whose copies got their thumbnails in a move between
-    /// drives, theirs going once they're deleted (thumbnails_of_deleted).
-    thumbs_of_copied: Vec<String>,
+    /// drives, theirs going once they're deleted (thumbnails_of_deleted):
+    /// (the original's URI, the URI its thumbnails are under, the copy's).
+    thumbs_of_copied: Vec<(String, String, String)>,
     total_bytes: u64,
     done_bytes: u64,
     total_items: u64,
@@ -241,6 +242,31 @@ fn items_detail(done: u64, total: u64, working: Duration) -> String {
 }
 
 const NOFOLLOW: gio::FileQueryInfoFlags = gio::FileQueryInfoFlags::NOFOLLOW_SYMLINKS;
+
+/// The URI `f`'s thumbnails are kept under: its own; in the trash, the
+/// one it had before (the trashed item's trash::orig-path, what's in a
+/// trashed folder below it), where a restore puts it back.
+fn thumb_uri(f: &gio::File) -> String {
+    if !f.has_uri_scheme("trash") {
+        return f.uri().to_string();
+    }
+    let root = gio::File::for_uri("trash:///");
+    let mut top = f.clone();
+    while let Some(p) = top.parent().filter(|p| !p.equal(&root)) {
+        top = p;
+    }
+    let orig = top
+        .query_info("trash::orig-path", NOFOLLOW, gio::Cancellable::NONE)
+        .ok()
+        .and_then(|i| i.attribute_byte_string("trash::orig-path"));
+    match orig {
+        Some(o) => {
+            let o = gio::File::for_path(o.as_str());
+            top.relative_path(f).map_or(o.clone(), |rel| o.resolve_relative_path(rel)).uri().to_string()
+        }
+        None => f.uri().to_string(),
+    }
+}
 
 fn kind_of(f: &gio::File) -> Option<gio::FileType> {
     f.query_info("standard::type", NOFOLLOW, gio::Cancellable::NONE)
@@ -582,11 +608,13 @@ impl Worker {
     /// of all in it), as soon as it's there: before the folder shown asks
     /// for them, which would make them again. A folder's on a thread of
     /// their own: going through a big one took the move a while.
-    fn thumbnails_moved(&self, src: &gio::File, dst: &gio::File) {
+    /// `thumbs`: the URI `src`'s thumbnails are under (thumb_uri, asked
+    /// before the move: out of the trash, it's gone after it).
+    fn thumbnails_moved(&self, thumbs: String, dst: &gio::File) {
         if self.kind != Kind::Move {
             return;
         }
-        let (root, items) = (self.thumbs.clone(), vec![(src.uri().to_string(), dst.uri().to_string())]);
+        let (root, items) = (self.thumbs.clone(), vec![(thumbs, dst.uri().to_string())]);
         if kind_of(dst) == Some(gio::FileType::Directory) {
             std::thread::spawn(move || thumbcache::moved(&root, &items));
         } else {
@@ -599,18 +627,19 @@ impl Worker {
     /// original keeps them until it's deleted (thumbnails_of_deleted).
     fn thumbnails_copied(&mut self, src: &gio::File, dst: &gio::File) {
         if self.kind == Kind::Move {
-            let src = src.uri().to_string();
-            thumbcache::copied(&self.thumbs, &[(src.clone(), dst.uri().to_string())]);
-            self.thumbs_of_copied.push(src);
+            let (thumbs, dst) = (thumb_uri(src), dst.uri().to_string());
+            thumbcache::copied(&self.thumbs, &[(thumbs.clone(), dst.clone())]);
+            self.thumbs_of_copied.push((src.uri().to_string(), thumbs, dst));
         }
     }
 
     /// The originals' thumbnails, once a move between drives deleted them
-    /// (those still there, kept by a skip, keep theirs).
+    /// (those still there, kept by a skip, keep theirs; one restored from
+    /// the trash had its thumbnails under its new URI all along).
     fn thumbnails_of_deleted(&mut self) {
-        for uri in std::mem::take(&mut self.thumbs_of_copied) {
-            if !gio::File::for_uri(&uri).query_exists(gio::Cancellable::NONE) {
-                thumbcache::forget(&self.thumbs, &uri);
+        for (uri, thumbs, dst) in std::mem::take(&mut self.thumbs_of_copied) {
+            if thumbs != dst && !gio::File::for_uri(&uri).query_exists(gio::Cancellable::NONE) {
+                thumbcache::forget(&self.thumbs, &thumbs);
             }
         }
     }
@@ -915,10 +944,11 @@ impl Worker {
             | gio::FileCopyFlags::NO_FALLBACK_FOR_MOVE;
         let mut replaced = false;
         let name = base_name(src);
+        let thumbs = if self.kind == Kind::Move { thumb_uri(src) } else { String::new() };
         loop {
             match src.move_(&dst, flags, Some(&self.cancel), None) {
                 Ok(()) => {
-                    self.thumbnails_moved(src, &dst);
+                    self.thumbnails_moved(thumbs.clone(), &dst);
                     self.record(src, &dst, replaced || flags.contains(gio::FileCopyFlags::OVERWRITE));
                     self.done_items += 1;
                     if created.is_none() {
@@ -1115,7 +1145,7 @@ impl Worker {
                         match f.trash(Some(&self.cancel)) {
                             Ok(()) => {
                                 // For Undo: brought back out of the trash.
-                                self.undo.push(Moved { src: u.clone(), dst: String::new(), replaced: false });
+                                self.undo.push(Moved { src: u, dst: String::new(), replaced: false });
                                 self.done_items += 1;
                                 self.progress(&fill(&tr("Trashing “{name}”"), &[("name", &base_name(&f))]), false);
                                 break;
@@ -1127,7 +1157,7 @@ impl Worker {
                             ) {
                                 ErrChoice::Retry => continue,
                                 ErrChoice::DeletePermanently => {
-                                    let _ = self.delete_rec(&f, false, Some(u.clone()));
+                                    let _ = self.delete_rec(&f, false, Some(u));
                                     break;
                                 }
                                 _ => break,
@@ -1308,17 +1338,6 @@ fn inside_through_links(dest_dir: &gio::File, src: &gio::File) -> bool {
         (Some(d), Some(s)) => d.starts_with(&s),
         _ => false,
     }
-}
-
-/// The URI `f`'s thumbnails are kept under: for an item in the trash,
-/// where it came from (trashed, it kept them).
-fn thumb_uri(f: &gio::File) -> String {
-    if f.uri_scheme().as_deref() == Some("trash") {
-        if let Some(p) = f.query_info("trash::orig-path", NOFOLLOW, gio::Cancellable::NONE).ok().and_then(|i| i.attribute_byte_string("trash::orig-path")) {
-            return gio::File::for_path(p.as_str()).uri().to_string();
-        }
-    }
-    f.uri().to_string()
 }
 
 /// Calls `f` when an operation has taken items from where they were, with
@@ -1940,12 +1959,24 @@ pub fn note_renames(items: Vec<(String, String)>) {
     }
 }
 
-/// Renamed items' thumbnails renamed too, in a thread of their own (a
-/// renamed folder's are those of everything in it), and a renamed folder's
-/// remembered view goes with it.
+/// Renamed items' thumbnails renamed too, and a renamed folder's remembered
+/// view goes with it. As in a move: a file's at once, before the view shows
+/// it under its new name and asks for its thumbnail, which would make it
+/// again (as it did, now and then); those of everything in a folder, and
+/// those of more files than are quickly done (Rename All), in a thread of
+/// their own. Network places have thumbnails too (Preferences → Preview),
+/// and asking one which items are folders would be a trip there each.
 fn thumbnails_renamed(items: Vec<(String, String)>) {
+    /// Files whose thumbnails are renamed at once, at most.
+    const AT_ONCE: usize = 100;
     crate::folders::follow(&items.iter().map(|(a, b)| (a.clone(), Some(b.clone()))).collect::<Vec<_>>());
-    std::thread::spawn(move || thumbcache::moved(&thumbcache::root(), &items));
+    let root = thumbcache::root();
+    if items.len() <= AT_ONCE {
+        thumbcache::moved_items(&root, &items);
+        std::thread::spawn(move || thumbcache::moved_inside(&root, &items));
+    } else {
+        std::thread::spawn(move || thumbcache::moved(&root, &items));
+    }
 }
 
 /// Notes a new folder or document (`template`: the file it's a copy of).
@@ -2083,7 +2114,7 @@ fn perform(parent: Option<gtk::Window>, a: Action, back: bool) -> Result<(), Str
         }
         (_, Action::Rename { items }) => {
             // Back in the opposite order: "a → b, b → c" undone is "c → b, b → a".
-            let steps: Vec<(String, String)> = if back { items.iter().rev().map(|(f, t)| (t.clone(), f.clone())).collect() } else { items.clone() };
+            let steps: Vec<(String, String)> = if back { items.iter().rev().map(|(f, t)| (t.clone(), f.clone())).collect() } else { items };
             for (from, to) in &steps {
                 let (from, to) = (gio::File::for_uri(from), gio::File::for_uri(to));
                 if to.query_exists(gio::Cancellable::NONE) {
@@ -2567,6 +2598,32 @@ mod tests {
     use super::*;
     use crate::testutil::TestDir;
     use std::fs;
+
+    #[test]
+    fn titles_and_what_jobs_take_away() {
+        // (A folder that isn't there: its name is the last part.)
+        let item = |src: &str| Item { src: src.into(), dest_dir: "file:///nowhere-voyager/Docs".into(), name: None };
+        let one = vec![item("file:///a/report%20final.pdf")];
+        let two = vec![item("file:///a/x"), item("file:///a/y")];
+        let transfer = |kind, items: &Vec<Item>| Job::Transfer { kind, items: items.clone(), check: false };
+        assert_eq!(title_for(&transfer(Kind::Copy, &one)), "Copying “report final.pdf” to “Docs”");
+        assert_eq!(title_for(&transfer(Kind::Move, &two)), "Moving 2 items to “Docs”");
+        assert_eq!(title_for(&transfer(Kind::Link, &one)), "Creating links to “report final.pdf”");
+        assert_eq!(title_for(&Job::Trash(vec!["file:///a/x".into()])), "Moving 1 item to the Trash");
+        assert_eq!(title_for(&Job::Delete(vec!["a".into(), "b".into(), "c".into()])), "Deleting 3 items");
+        assert_eq!(title_for(&Job::EmptyTrash), "Emptying the Trash");
+        // Moves, trashing and deleting take their items away (a move's to
+        // somewhere new); copies and links leave them.
+        assert_eq!(taken_by(&transfer(Kind::Move, &two)), (vec!["file:///a/x".to_string(), "file:///a/y".to_string()], true));
+        assert_eq!(taken_by(&Job::Trash(vec!["t".into()])), (vec!["t".to_string()], false));
+        assert_eq!(taken_by(&Job::Delete(vec!["d".into()])), (vec!["d".to_string()], false));
+        assert_eq!(taken_by(&transfer(Kind::Copy, &two)), (vec![], false));
+        assert_eq!(taken_by(&transfer(Kind::Link, &two)), (vec![], false));
+        assert_eq!(taken_by(&Job::EmptyTrash), (vec![], false));
+        // Paused: said so, the detail on one line.
+        assert_eq!(progress_text("2 of 5\n1 MB/s", false), "2 of 5\n1 MB/s");
+        assert_eq!(progress_text("2 of 5\n1 MB/s", true), "Paused — 2 of 5 — 1 MB/s");
+    }
 
     thread_local! {
         /// The next copy checked is spoilt just before it's read back (in
@@ -3065,7 +3122,7 @@ mod tests {
         let (a, b, c) = (uri(&s.0.join("a")), uri(&s.0.join("b")), uri(&s.0.join("c")));
         fs::rename(s.0.join("b"), s.0.join("c")).unwrap();
         fs::rename(s.0.join("a"), s.0.join("b")).unwrap();
-        let chain = Action::Rename { items: vec![(b.clone(), c.clone()), (a.clone(), b.clone())] };
+        let chain = Action::Rename { items: vec![(b.clone(), c), (a, b)] };
         perform(None, chain.clone(), true).unwrap();
         assert_eq!((read(&s.0.join("a")), read(&s.0.join("b"))), ("1".to_string(), "2".to_string()));
         perform(None, chain, false).unwrap();
@@ -3128,7 +3185,7 @@ mod tests {
         note_chowns(vec![(other.clone(), (1, 1), (1, 1))]);
         assert_eq!(undo_len(), 2);
         // Only what changed: one item of two.
-        note_modes(vec![(other.clone(), 0o644, 0o600), (named.clone(), 0o644, 0o644)]);
+        note_modes(vec![(other, 0o644, 0o600), (named, 0o644, 0o644)]);
         assert_eq!(UNDO.with(|u| u.borrow().last().map(|a| matches!(a, Action::Mode { items } if items.len() == 1))), Some(true));
         // At most UNDO_STEPS, the oldest forgotten.
         for i in 0..UNDO_STEPS + 5 {
@@ -3652,9 +3709,9 @@ mod tests {
             let (from, to) = if moving {
                 let from = shm.0.join("tree");
                 make_tree(&from, 400, 10 + round as u64);
-                (from, dst.clone())
+                (from, dst)
             } else {
-                (src.clone(), dst.clone())
+                (src.clone(), dst)
             };
             let before = tree_contents(&from);
             let cancel = gio::Cancellable::new();

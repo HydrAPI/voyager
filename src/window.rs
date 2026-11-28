@@ -385,6 +385,25 @@ pub struct AppWindow {
     _bookmark_monitor: RefCell<Option<gio::FileMonitor>>,
 }
 
+/// Where a new tab (New Tab) or the extra pane of split view opens, by
+/// Preferences (`opens`, see Settings::tab_opens and split_opens): the
+/// folder of the tab or pane in use (`here`), home, where the one closed
+/// last was (`last`) or the chosen `folder`; `here` when those aren't set,
+/// or a local one isn't a folder (any more).
+fn opens_at(opens: &str, here: &gio::File, folder: &str, last: &str) -> gio::File {
+    let usable = |uri: &str| {
+        let f = gio::File::for_uri(uri);
+        let folder = || f.query_file_type(gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE) == gio::FileType::Directory;
+        (!uri.is_empty() && (!f.is_native() || folder())).then_some(f)
+    };
+    match opens {
+        "home" => util::home_file(),
+        "last" => usable(last).unwrap_or_else(|| here.clone()),
+        "folder" => usable(folder).unwrap_or_else(|| here.clone()),
+        _ => here.clone(),
+    }
+}
+
 impl AppWindow {
     pub fn new(app: &gtk::Application, locations: &[gio::File]) -> Rc<AppWindow> {
         Self::create(app, locations, true)
@@ -535,8 +554,8 @@ impl AppWindow {
         let location_entry = gtk::Entry::new();
         location_entry.set_hexpand(true);
         location_entry.set_placeholder_text(Some(&tr("Type a path or a command, e.g. ~/Documents, /etc or cmd")));
-        // Ctrl+F: a search field in place of the path, as in Caja. Typing
-        // shows only the matching items of the open folder.
+        // Ctrl+F: a search field in place of the path, as in Caja (Enter
+        // searches; see the search bar's signals).
         let search_field = gtk::Entry::new();
         search_field.set_hexpand(true);
         search_field.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some("edit-find-symbolic"));
@@ -983,8 +1002,9 @@ impl AppWindow {
     fn setup_actions(self: &Rc<Self>) {
         let s = config::get();
         self.add("new-tab", |w| {
-            let f = w.current_pane().map(|p| p.current()).unwrap_or_else(util::home_file);
-            w.add_tab(&f, true);
+            let here = w.current_pane().map(|p| p.current()).unwrap_or_else(util::home_file);
+            let (opens, folder, last) = config::with(|s| (s.tab_opens.clone(), s.tab_folder.clone(), s.tab_last.clone()));
+            w.add_tab(&opens_at(&opens, &here, &folder, &last), true);
         });
         self.add("new-window", |w| {
             let f = w.current_pane().map(|p| p.current()).unwrap_or_else(util::home_file);
@@ -1253,6 +1273,7 @@ impl AppWindow {
         self.add("backgrounds", |w| crate::backgrounds::show(w.window.upcast_ref()));
         self.add("about", |w| w.about());
         self.add("shortcuts", |w| w.shortcuts());
+        self.add("manual", |w| w.manual());
 
         self.add_toggle("show-hidden", s.show_hidden, |_, v| {
             config::update(|s| s.show_hidden = v);
@@ -1336,7 +1357,7 @@ impl AppWindow {
                 if config::with(|s| s.per_folder) {
                     folders::set_view(&p.current().uri(), &v);
                 }
-                p.set_mode(ViewMode::from_str(&v));
+                p.user_chose_mode(ViewMode::from_str(&v));
                 p.grab_focus();
             }
         });
@@ -1718,7 +1739,6 @@ impl AppWindow {
             }
         });
         {
-            let w = w.clone();
             self.window.connect_is_active_notify(move |_| {
                 if let Some(s) = w.upgrade() {
                     s.update_action_states();
@@ -1945,7 +1965,6 @@ impl AppWindow {
             });
         }
         {
-            let w = w.clone();
             nb.connect_switch_page(move |nb, page, _| {
                 let Some(s) = w.upgrade() else { return };
                 // Tabs opened from now on go after the chosen one.
@@ -1954,7 +1973,6 @@ impl AppWindow {
                     // Switching tabs in the other pane makes it the active one.
                     if s.split_on() {
                         let nb = nb.clone();
-                        let s = s.clone();
                         glib::idle_add_local_once(move || s.set_active(&nb));
                     }
                     return;
@@ -1992,7 +2010,9 @@ impl AppWindow {
     fn set_split(self: &Rc<Self>, on: bool) {
         if on != self.split_on() {
             if on {
-                let loc = self.current_pane().map(|p| p.current()).unwrap_or_else(util::home_file);
+                let here = self.current_pane().map(|p| p.current()).unwrap_or_else(util::home_file);
+                let (opens, folder, last) = config::with(|s| (s.split_opens.clone(), s.split_folder.clone(), s.split_last.clone()));
+                let loc = opens_at(&opens, &here, &folder, &last);
                 self.notebook2.show();
                 let width = self.split.allocated_width();
                 if width > 0 {
@@ -2001,9 +2021,17 @@ impl AppWindow {
                 self.set_active(&self.notebook2.clone());
                 self.add_tab(&loc, true);
             } else {
-                // Keep the pane that has focus and close the other one's tabs.
-                let keep_extra = self.active() == self.notebook2;
+                // Keep the pane in use (or, as set, the other one) and close
+                // the other one's tabs, noting the folder it showed.
+                let keep_active = config::with(|s| s.split_keep != "other");
+                let keep_extra = (self.active() == self.notebook2) == keep_active;
                 let closing = if keep_extra { self.notebook.clone() } else { self.notebook2.clone() };
+                let shown = closing.nth_page(closing.current_page()).and_then(|page| {
+                    self.panes.borrow().iter().find(|p| p.root.upcast_ref::<gtk::Widget>() == &page).map(|p| p.current().uri().to_string())
+                });
+                if let Some(uri) = shown.filter(|u| config::with(|s| s.split_last != *u)) {
+                    config::update(|s| s.split_last = uri);
+                }
                 self.moving_tabs.set(true);
                 while let Some(page) = closing.nth_page(Some(0)) {
                     let pane = self.panes.borrow().iter().find(|p| p.root.upcast_ref::<gtk::Widget>() == &page).cloned();
@@ -2198,6 +2226,12 @@ impl AppWindow {
         let nb = notebook_of(pane.root.upcast_ref()).unwrap_or_else(|| self.notebook.clone());
         if let Some(n) = nb.page_num(&pane.root) {
             let (back, fwd) = pane.history();
+            // For New Tab's "the folder of the last closed tab" (saved only
+            // when it's another).
+            let uri = pane.current().uri().to_string();
+            if config::with(|s| s.tab_last != uri) {
+                config::update(|s| s.tab_last = uri);
+            }
             let mut closed = self.closed_tabs.borrow_mut();
             closed.push(ClosedTab { place: pane.place(), back, fwd, position: n });
             if closed.len() > MAX_CLOSED_TABS {
@@ -2572,7 +2606,7 @@ impl AppWindow {
                     if b.drag_dest_find_target(ctx, None).is_none() {
                         return false;
                     }
-                    ctx.drag_status(crate::pane::choose_action(b.upcast_ref(), ctx, &target), time);
+                    ctx.drag_status(crate::arkdnd::action(b, ctx, crate::pane::choose_action(b.upcast_ref(), ctx, &target)), time);
                     b.drag_highlight();
                     true
                 });
@@ -2588,6 +2622,11 @@ impl AppWindow {
                         }
                         true
                     }
+                    // Out of Ark: Ark extracts them.
+                    Some(t) if crate::arkdnd::is(&t) => {
+                        crate::arkdnd::start(b, ctx, &target, time);
+                        true
+                    }
                     Some(t) => {
                         b.drag_get_data(ctx, &t, time);
                         true
@@ -2600,9 +2639,12 @@ impl AppWindow {
             {
                 let w = Rc::downgrade(self);
                 let target = c.clone();
-                b.connect_drag_data_received(move |_, ctx, _, _, sel, _, time| {
+                b.connect_drag_data_received(move |b, ctx, _, _, sel, _, time| {
                     if crate::xds::is(&sel.target()) {
                         crate::xds::finish(ctx, sel, time);
+                        return;
+                    }
+                    if crate::arkdnd::received(b, ctx, sel, time) {
                         return;
                     }
                     let uris: Vec<String> = sel.uris().iter().map(|u| u.to_string()).collect();
@@ -3113,11 +3155,10 @@ impl AppWindow {
             .map(|u| Item { src: u, dest_dir: dest.uri().to_string(), name: None })
             .collect();
         let w = Rc::downgrade(self);
-        let dest2 = dest.clone();
         ops::run(Some(self.window.clone().upcast()), Job::Transfer { kind, items, check }, move |created| {
             if let Some(s) = w.upgrade() {
                 if let Some(p) = s.current_pane() {
-                    if p.current().equal(&dest2) && !created.is_empty() {
+                    if p.current().equal(&dest) && !created.is_empty() {
                         let files: Vec<gio::File> = created.iter().map(|c| gio::File::for_uri(c)).collect();
                         p.add_files_now(&files);
                         p.select_uris(&created);
@@ -3243,7 +3284,7 @@ impl AppWindow {
             .map(|r| Item {
                 src: r.uri.clone(),
                 dest_dir: gio::File::for_path(&r.orig).uri().to_string(),
-                name: Some(r.name.clone()),
+                name: Some(r.name),
             })
             .collect();
         if !items.is_empty() {
@@ -3414,17 +3455,11 @@ impl AppWindow {
         if paths.is_empty() {
             return;
         }
-        let mut argv: Vec<std::ffi::OsString> = vec![tool.clone().into()];
-        if extract {
-            argv.push("--extract-here".into());
-        } else if tool.ends_with("xarchiver") {
-            argv.push("--compress".into());
-        } else {
-            argv.push("--add".into());
-        }
-        argv.extend(paths);
-        if let Err(e) = util::spawn_in_dir(&argv, p.current().path().as_deref()) {
-            util::error_dialog(Some(self.window.upcast_ref()), &tr("Could not start the archive manager"), &e);
+        for argv in util::archive_runs(&tool, extract, paths) {
+            if let Err(e) = util::spawn_in_dir(&argv, p.current().path().as_deref()) {
+                util::error_dialog(Some(self.window.upcast_ref()), &tr("Could not start the archive manager"), &e);
+                break;
+            }
         }
     }
 
@@ -3494,11 +3529,7 @@ impl AppWindow {
         d.set_transient_for(Some(&self.window));
         d.set_modal(true);
         d.set_program_name("Voyager");
-        // With the build (see build.rs), for bug reports: "1.0.0-dev (r142, 6a7d287)".
-        let version = match env!("VOYAGER_BUILD") {
-            "" => env!("CARGO_PKG_VERSION").to_string(),
-            build => format!("{} ({build})", env!("CARGO_PKG_VERSION")),
-        };
+        let version = util::version();
         d.set_version(Some(&version));
         // GPLv3's "Appropriate Legal Notices": no warranty (here), and
         // how to see the license (its button).
@@ -3542,6 +3573,55 @@ impl AppWindow {
             }
         });
         d.show();
+    }
+
+    /// Help → Manual: its first page in the web browser (the application
+    /// for web links; else the one for HTML files, which on some systems is
+    /// an editor, showing the page's source).
+    fn manual(&self) {
+        let window = self.window.upcast_ref::<gtk::Window>();
+        // Not gtk::show_uri_on_window: on Wayland it hands the window to a
+        // desktop portal, warning where there's none.
+        let open = |window: &gtk::Window, uri: &str| {
+            let ctx = window.display().app_launch_context();
+            if let Some(c) = &ctx {
+                c.set_timestamp(gtk::current_event_time());
+            }
+            // (The one for HTML files also when the browser won't start.)
+            let result = gio::AppInfo::default_for_uri_scheme("https")
+                .map_or_else(|| Err(glib::Error::new(gio::IOErrorEnum::NotFound, "")), |b| b.launch_uris(&[uri], ctx.as_ref()))
+                .or_else(|_| gio::AppInfo::launch_default_for_uri(uri, ctx.as_ref()));
+            if let Err(e) = result {
+                util::error_dialog(Some(window), &tr("Could not open the manual"), e.message());
+            }
+        };
+        match crate::i18n::manual() {
+            Ok(page) => open(window, &gio::File::for_path(&page).uri()),
+            // Missing from the package (an AUR helper that built with an old
+            // PKGBUILD left it out): this version's pages online instead.
+            Err(looked) => {
+                let places: Vec<String> = looked.iter().map(|d| d.display().to_string()).collect();
+                let d = gtk::MessageDialog::new(
+                    Some(window),
+                    gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
+                    gtk::MessageType::Error,
+                    gtk::ButtonsType::None,
+                    &tr("The manual isn’t installed"),
+                );
+                let found = fill(&tr("It wasn’t found in:\n{places}"), &[("places", &places.join("\n"))]);
+                d.set_secondary_text(Some(&format!("{found}\n\n{}", tr("You can read this version’s manual online instead."))));
+                d.add_button(&tr("_Close"), gtk::ResponseType::Close);
+                d.add_button(&tr("Read It _Online"), gtk::ResponseType::Accept);
+                d.set_default_response(gtk::ResponseType::Accept);
+                d.connect_response(move |d, r| {
+                    d.close();
+                    if r == gtk::ResponseType::Accept {
+                        open(d.transient_for().as_ref().unwrap_or(d.upcast_ref()), &crate::i18n::online_manual());
+                    }
+                });
+                d.show();
+            }
+        }
     }
 
     fn shortcuts(&self) {
@@ -3695,6 +3775,29 @@ fn parse_location(text: &str, base: Option<gio::File>) -> gio::File {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extra_pane_opens_where_preferences_say() {
+        let t = crate::testutil::TestDir::new("split-opens");
+        let (here, there) = (gio::File::for_path(t.0.join("here")), t.0.join("there"));
+        std::fs::create_dir_all(&there).unwrap();
+        let there_uri = gio::File::for_path(&there).uri().to_string();
+        let gone = gio::File::for_path(t.0.join("gone")).uri().to_string();
+        let at = |opens: &str, folder: &str, last: &str| opens_at(opens, &here, folder, last).uri().to_string();
+        assert_eq!(at("same", &there_uri, &there_uri), here.uri());
+        assert_eq!(at("home", "", ""), util::home_file().uri());
+        assert_eq!(at("last", "", &there_uri), there_uri);
+        assert_eq!(at("folder", &there_uri, ""), there_uri);
+        assert_eq!(at("folder", "", ""), here.uri(), "no folder chosen: the same as the pane in use");
+        assert_eq!(at("last", "", &gone), here.uri(), "a local folder that's gone");
+        std::fs::write(t.0.join("file"), "").unwrap();
+        let file = gio::File::for_path(t.0.join("file")).uri().to_string();
+        assert_eq!(at("folder", &file, ""), here.uri(), "a file, not a folder");
+        // (As GIO spells it: with GVfs "smb://nas/share/", without it as given.)
+        let share = gio::File::for_uri("smb://nas/share").uri().to_string();
+        assert_eq!(at("folder", "smb://nas/share", ""), share, "a network place isn't looked up first");
+        assert_eq!(at("nonsense", &there_uri, ""), here.uri());
+    }
 
     /// Tabs as a list of names: opens `name` from the current tab (or as a
     /// new tab), as AppWindow::insert_tab places it.

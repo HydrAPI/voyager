@@ -5,6 +5,8 @@
 set -e
 cd "$(dirname "$0")"
 cargo build --release
+# Nothing installed without the manual (its loop below would pass without it).
+test -f target/release/manual/en/index.html
 PREFIX="${PREFIX:-$HOME/.local}"
 install -Dm755 target/release/voyager "$PREFIX/bin/voyager"
 install -Dm644 voyager.desktop "$PREFIX/share/applications/voyager.desktop"
@@ -16,6 +18,11 @@ install -Dm644 data/io.github.HydrAPI.Voyager.metainfo.xml "$PREFIX/share/metain
 # The translations the build made from po/*.po (none without gettext).
 for mo in target/release/locale/*/LC_MESSAGES/voyager.mo; do
     [ -e "$mo" ] && install -Dm644 "$mo" "$PREFIX/share/locale/${mo#target/release/locale/}"
+done
+# The manual's pages the build made from docs/manual (gone ones too).
+rm -rf "$PREFIX/share/voyager/manual"
+find target/release/manual -type f | while read -r f; do
+    install -Dm644 "$f" "$PREFIX/share/voyager/${f#target/release/}"
 done
 # Only where the theme has a cache, which then has to know the new icon.
 [ -f "$PREFIX/share/icons/hicolor/icon-theme.cache" ] && gtk-update-icon-cache -q "$PREFIX/share/icons/hicolor" 2>/dev/null || true

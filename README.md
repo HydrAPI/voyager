@@ -43,22 +43,22 @@ A fast graphical file manager for Linux, with the look of Windows Explorer and t
 - **In English and German,** following your system's language or the one you choose.
 - **Light and quick:** it opens big folders with less CPU and memory than Caja and Nemo ([measured](#speed)).
 
-The [full list of features](docs/FEATURES.md) has every detail.
+The [full list of features](docs/FEATURES.md) has every detail, and [the manual](docs/manual/en/index.md) ([auf Deutsch](docs/manual/de/index.md)) explains how to use them (in Arkha: Help → Manual, F1).
 
 ## Speed
 
 Voyager is built on Arkha's file view, which opens big folders sooner and with less memory than Caja and Nemo, and scrolls through them with less work. These are the numbers of Arkha 1.0.3, the version Voyager's view comes from:
 
-| | Arkha 1.1.0 | Caja 1.28 | Nemo 6.8 |
+| | Arkha 1.3.0 | Caja 1.28 | Nemo 6.8 |
 |---|---|---|---|
-| Opening `/usr/lib` (4,270 items) | **1.18 s** | 1.71 s | 1.81 s |
-| Opening a folder of 20,000 files | **2.14 s** | 2.79 s | 3.09 s |
-| Memory with the 20,000 files open | **177 MB** | 227 MB | 226 MB |
-| CPU time for scrolling through them | **0.41 s** | 0.71 s | 2.42 s |
+| Opening `/usr/lib` (4,594 items) | **1.39 s** | 1.83 s | 2.46 s |
+| Opening a folder of 20,000 files | **2.14 s** | 2.67 s | 3.13 s |
+| Memory with the 20,000 files open | **182 MB** | 232 MB | 231 MB |
+| CPU time for scrolling through them | **0.39 s** | 0.69 s | 2.52 s |
 
 It also makes thumbnails only for the files in sight, not for the whole folder at once.
 
-Each program opened each folder three times in the same private, headless X server, on the same machine (8 virtual CPUs); the table shows the medians. A folder counts as open once the program's main thread goes idle. Measured on 19 November 2026 with [`tools/bench/compare.sh`](tools/bench/compare.sh), which you can run yourself: results differ from machine to machine, but the order shouldn't.
+Each program opened each folder three times in the same private, headless X server, on the same machine (8 virtual CPUs); the table shows the medians. A folder counts as open once the program's main thread goes idle. Measured on 25 November 2026 with [`tools/bench/compare.sh`](tools/bench/compare.sh), which you can run yourself: results differ from machine to machine, but the order shouldn't.
 
 ## Installing
 
@@ -67,6 +67,8 @@ Packages for each release are on the project's Releases page:
 - **Debian 13 or newer, Ubuntu 26.04 or newer:** `sudo apt install ./voyager_*.deb`
 - **Fedora:** `sudo dnf install ./voyager-*.rpm`
 - **Arch Linux:** `sudo pacman -U ./voyager-*.pkg.tar.zst`
+
+To try the newest development version without building it: the same four packages are kept for master's latest three successful [CI runs](https://github.com/HydrAPI/voyager/actions/workflows/ci.yml?query=branch%3Amaster+is%3Asuccess). Open one and download from its **Artifacts** (GitHub asks you to sign in); each file is named with the commit it was built from. They're builds of work in progress, not releases.
 
 Voyager uses GVfs for the Trash, network places and drives; most desktops have it already. Windows shares (SMB) and finding computers in the network need its SMB, WSDD and DNS-SD backends (`gvfs-smb`, `gvfs-wsdd`, `gvfs-dnssd` on Arch; `gvfs-backends` on Debian and Ubuntu). To build it yourself, see [BUILDING.md](BUILDING.md). If you package Voyager for a distribution, build it from a release's git tag, never from the prebuilt files: see [Packaging Voyager for a distribution](BUILDING.md#packaging-voyager-for-a-distribution).
 

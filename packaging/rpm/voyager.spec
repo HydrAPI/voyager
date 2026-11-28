@@ -50,6 +50,12 @@ install -Dm644 data/io.github.HydrAPI.Voyager.metainfo.xml %{buildroot}%{_metain
 for mo in target/release/locale/*/LC_MESSAGES/voyager.mo; do
     [ -e "$mo" ] && install -Dm644 "$mo" "%{buildroot}%{_datadir}/locale/${mo#target/release/locale/}"
 done
+# The manual's pages build.rs made from docs/manual.
+# Never a package without them (the loop below would pass without any).
+test -f target/release/manual/en/index.html
+find target/release/manual -type f | while read -r f; do
+    install -Dm644 "$f" "%{buildroot}%{_datadir}/voyager/${f#target/release/}"
+done
 %find_lang %{name}
 
 %files -f %{name}.lang
@@ -59,3 +65,4 @@ done
 %{_datadir}/applications/voyager.desktop
 %{_datadir}/icons/hicolor/scalable/apps/voyager.svg
 %{_metainfodir}/io.github.HydrAPI.Voyager.metainfo.xml
+%{_datadir}/voyager/

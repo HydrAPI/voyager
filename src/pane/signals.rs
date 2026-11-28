@@ -26,7 +26,7 @@ impl Pane {
         }
         let w = Rc::downgrade(self);
         // The query editor's rows are kept with the search; Reload (or Enter
-        // in a row) searches again.
+        // in a row, or the subfolders box) searches again.
         {
             let w1 = w.clone();
             self.query_editor.connect_changed(move |criteria| {
@@ -136,7 +136,6 @@ impl Pane {
         // panes) is remembered, and the picture reloaded at the new size,
         // once the dragging stops.
         {
-            let w = w.clone();
             let gen = Rc::new(Cell::new(0u64));
             self.info_paned.connect_position_notify(move |pn| {
                 let Some(p) = w.upgrade() else { return };
@@ -272,7 +271,6 @@ impl Pane {
             });
         }
         {
-            let w = w.clone();
             iv.connect_popup_menu(move |_| {
                 if let Some(p) = w.upgrade() {
                     let on_item = !p.selected_paths().is_empty();
@@ -552,7 +550,7 @@ impl Pane {
                             p.current()
                         }
                     };
-                    let a = choose_action(view, ctx, &dest);
+                    let a = crate::arkdnd::action(view, ctx, choose_action(view, ctx, &dest));
                     ctx.drag_status(a, time);
                     true
                 });
@@ -568,17 +566,25 @@ impl Pane {
             {
                 let w = w.clone();
                 view.connect_drag_drop(move |view, ctx, x, y, time| {
+                    // Out of an archive, where the files go (not search results).
+                    let dest = || {
+                        w.upgrade().and_then(|p| match p.drop_target(x, y) {
+                            Some((_, uri)) => Some(gio::File::for_uri(&uri)),
+                            None => (!p.is_searching()).then(|| p.current()),
+                        })
+                    };
                     match view.drag_dest_find_target(ctx, None) {
                         // Out of an archive: the archive manager saves the files.
                         Some(t) if crate::xds::is(&t) => {
-                            let dest = w.upgrade().and_then(|p| match p.drop_target(x, y) {
-                                Some((_, uri)) => Some(gio::File::for_uri(&uri)),
-                                None => (!p.is_searching()).then(|| p.current()),
-                            });
-                            if !dest.is_some_and(|d| crate::xds::start(view, ctx, &d, time)) {
+                            if !dest().is_some_and(|d| crate::xds::start(view, ctx, &d, time)) {
                                 ctx.drag_finish(false, false, time);
                             }
                         }
+                        // Out of Ark: Ark extracts them.
+                        Some(t) if crate::arkdnd::is(&t) => match dest() {
+                            Some(d) => crate::arkdnd::start(view, ctx, &d, time),
+                            None => ctx.drag_finish(false, false, time),
+                        },
                         Some(t) => view.drag_get_data(ctx, &t, time),
                         None => ctx.drag_finish(false, false, time),
                     }
@@ -592,6 +598,12 @@ impl Pane {
                     view.stop_signal_emission_by_name("drag-data-received");
                     if crate::xds::is(&sel.target()) {
                         crate::xds::finish(ctx, sel, time);
+                        if let Some(p) = w.upgrade() {
+                            p.highlight_drop(None);
+                        }
+                        return;
+                    }
+                    if crate::arkdnd::received(view, ctx, sel, time) {
                         if let Some(p) = w.upgrade() {
                             p.highlight_drop(None);
                         }
@@ -684,7 +696,6 @@ impl Pane {
         // ← / → in the icon views go on to the next row at a row's end (and
         // back to the previous row's end at its start), instead of stopping.
         {
-            let w = w.clone();
             self.icon_view.connect_key_press_event(move |_, ev| match w.upgrade() {
                 Some(p) => {
                     use gdk::keys::constants as k;

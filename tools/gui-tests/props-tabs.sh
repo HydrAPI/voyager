@@ -14,11 +14,8 @@ gt_voyager "$HOME"
 hidden() { sed -n 's/^hidden_props_tabs=//p' "$XDG_CONFIG_HOME/voyager/voyager.conf"; }
 tabs() { gt_a11y dialog-tabs | tr '\n' ' '; }
 prefs() {
-  gdbus call --session --dest $APP_ID --object-path $APP_PATH/window/1 \
-    --method org.gtk.Actions.Activate preferences [] {} >/dev/null & sleep 2
   # Properties: the tenth page.
-  local y=180; [ "$BACKEND" = wayland ] && y=194
-  gt_click 240 $((y + 9 * 39))
+  gt_prefs 9
 }
 props() {
   gt_click 900 650; gt_type a.t; gt_key Escape
@@ -51,9 +48,9 @@ gt_check "Notes back in Properties" "$(tabs)" "Basic Emblems Permissions Open Wi
 # only: under Wayland, accessibility gives a dialog's tabs' places in the
 # dialog, not on the screen, so a click there would miss them.
 if [ "$BACKEND" = x11 ]; then
-xy=$(gt_a11y where-tab Basic); gt_click $xy 3; sleep 0.5; gt_shot basic-right-click
+xy=$(gt_a11y where-tab Basic); gt_click "${xy% *}" "${xy#* }" 3; sleep 0.5; gt_shot basic-right-click
 gt_check "no menu on Basic" "$(gt_a11y windows | grep -c '^$')" "0"
-xy=$(gt_a11y where-tab Permissions); gt_click $xy 3; sleep 0.5; gt_shot tab-menu
+xy=$(gt_a11y where-tab Permissions); gt_click "${xy% *}" "${xy#* }" 3; sleep 0.5; gt_shot tab-menu
 gt_key h; sleep 0.5; gt_quiet
 gt_check "Permissions hidden at once" "$(tabs)" "Basic Emblems Open With Notes "
 gt_check "and kept hidden" "$(hidden)" "checksums;permissions;"
