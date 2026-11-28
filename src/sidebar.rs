@@ -1,5 +1,5 @@
-//! The side pane: Computer, Devices and Bookmarks sections with headings,
-//! like Caja's. A section can be put somewhere else by dragging its heading
+//! The side pane: Home on top, as in Windows Explorer, then Computer,
+//! Devices and Bookmarks sections with headings, like Caja's. A section can be put somewhere else by dragging its heading
 //! onto another one; bookmarks are reordered the same way.
 //!
 //! Devices (drives, partitions, phones over MTP, network mounts) are mounted
@@ -409,7 +409,13 @@ impl Sidebar {
     /// Rebuilds the list from the places, devices and bookmarks.
     pub fn refresh(self: &Rc<Self>) {
         let cfg = config::get();
-        let mut rows = vec![];
+        // Home comes first, outside the sections (Explorer's Home).
+        let mut rows: Vec<Row> = self
+            .items("home")
+            .into_iter()
+            .filter(|i| i.key.as_ref().is_none_or(|k| !cfg.hidden_places.contains(k)))
+            .map(Row::Item)
+            .collect();
         for id in &cfg.sidebar_sections {
             let Some(&(id, _)) = SECTIONS.iter().find(|(s, _)| s == id) else { continue };
             let items: Vec<Item> = self
@@ -472,10 +478,12 @@ impl Sidebar {
         }
     }
 
-    /// The Computer entries, for the preferences (devices and bookmarks
-    /// can't be hidden).
+    /// Home and the Computer entries, for the preferences (devices and
+    /// bookmarks can't be hidden).
     pub fn places(self: &Rc<Self>) -> Vec<Place> {
-        self.items("computer")
+        let mut items = self.items("home");
+        items.extend(self.items("computer"));
+        items
             .into_iter()
             .filter_map(|i| Some(Place { key: i.key?, label: i.label, icon: i.icon }))
             .collect()
@@ -483,6 +491,7 @@ impl Sidebar {
 
     fn items(&self, section: &'static str) -> Vec<Item> {
         match section {
+            "home" => vec![home_item()],
             "computer" => computer_items(),
             "devices" => self.device_items(),
             _ => bookmark_items(),
@@ -623,7 +632,8 @@ impl Sidebar {
         let row = gtk::ListBoxRow::new();
         row.style_context().add_class("sidebar-row");
         let hb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        hb.set_margin_start(26);
+        // Home has no heading above it: it starts where the headings do.
+        hb.set_margin_start(if item.section == "home" { 4 } else { 26 });
         hb.set_margin_end(4);
         if let Some(icon) = &item.icon {
             let img = gtk::Image::from_gicon(&colored(icon), gtk::IconSize::Menu);
@@ -1063,8 +1073,8 @@ impl Sidebar {
         };
         match self.kind(ctx).as_deref() {
             Some(SECTION_TARGET) => match self.section_at(i) {
-                Some(sec) => (header(sec), gdk::DragAction::MOVE),
-                None => none,
+                Some(sec) if sec != "home" => (header(sec), gdk::DragAction::MOVE),
+                _ => none,
             },
             Some(BOOKMARK_TARGET) => match self.section_at(i) {
                 Some("bookmarks") => (Some(row), gdk::DragAction::MOVE),
@@ -1111,7 +1121,7 @@ impl Sidebar {
         match self.kind(ctx).as_deref() {
             Some(SECTION_TARGET) => {
                 let (Ok(src), Some(dest)) = (String::from_utf8(data.data()), self.section_at(i)) else { return false };
-                if src == dest {
+                if src == dest || dest == "home" {
                     return false;
                 }
                 // The dragged section takes the place of the one it's dropped on.
@@ -1268,7 +1278,12 @@ fn place(f: gio::File, label: &str, icon: &str) -> Item {
     }
 }
 
-/// Home, Desktop, the user's folders (Documents, Music, …), File System and
+/// The Home entry, shown above the sections as Explorer's Home is.
+fn home_item() -> Item {
+    Item { section: "home", ..place(gio::File::for_path(glib::home_dir()), &tr("Home"), "user-home-symbolic") }
+}
+
+/// Desktop, the user's folders (Documents, Music, …), File System and
 /// Trash, in the order the user set (see ordered_places).
 fn computer_items() -> Vec<Item> {
     let mut out = usual_computer_items();
@@ -1279,9 +1294,10 @@ fn computer_items() -> Vec<Item> {
 
 /// The Computer entries in their usual order.
 fn usual_computer_items() -> Vec<Item> {
-    let home = glib::home_dir();
-    let mut out = vec![place(gio::File::for_path(&home), &tr("Home"), "user-home-symbolic")];
-    let mut seen = vec![home];
+    // Home has its own row above the sections (see home_item), so a user
+    // folder set to it isn't listed again.
+    let mut out = vec![];
+    let mut seen = vec![glib::home_dir()];
     let mut dir = |path: Option<std::path::PathBuf>, icon: Option<&str>, label: Option<&str>| {
         let Some(path) = path else { return };
         if seen.contains(&path) || !path.is_dir() {

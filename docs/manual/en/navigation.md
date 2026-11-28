@@ -40,10 +40,10 @@ Voyager's bookmarks are the ones Caja, other GTK file managers and the GTK file 
 
 ## The side pane
 
-The side pane (<kbd>F9</kbd> shows or hides it) has three sections, by default in the order Windows Explorer has them:
+The side pane (<kbd>F9</kbd> shows or hides it) starts with **Home**, your home folder, as in Windows Explorer. Below it are three sections, by default in the order Windows Explorer has them:
 
 - **Bookmarks:** your bookmarks.
-- **Computer:** your home folder, the desktop, the file system, the trash, and the like.
+- **Computer:** the desktop, your other folders, the file system, the trash, and the like.
 - **Devices:** drives, memory cards, discs, phones and servers: see [Drives and network places](drives-and-network.md).
 
-Drag a section's heading up or down to put the sections in another order. Which entries the Computer section shows, and how tall the rows are, is set in **Preferences → Side Pane**. Files dropped on an entry go there.
+Drag a section's heading up or down to put the sections in another order. Home stays on top. Whether Home shows, which entries the Computer section shows, and how tall the rows are, is set in **Preferences → Side Pane**. Files dropped on an entry go there.
