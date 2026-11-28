@@ -290,9 +290,11 @@ settings! {
     /// KB, as Windows Explorer) or "standard" (as util::format_size).
     /// Config files from before it keep "standard" (see load).
     list_size_format: String = "windows".into(),
-    /// How dates are shown: "informal" (Today 14:00), "locale" or "iso".
-    /// "locale" is closest to Windows Explorer's Details view.
-    date_format: String = "locale".into(),
+    /// How dates are shown: "windows" (the language's short date and the
+    /// time, as Windows Explorer's Details view), "informal" (Today
+    /// 14:00), "locale" or "iso". Config files from before "windows"
+    /// keep "locale" (see load).
+    date_format: String = "windows".into(),
     /// The language of Voyager's texts (a translation's code, "en"), or ""
     /// for the system's; applies when Voyager starts (see i18n).
     language: String = String::new(),
@@ -457,6 +459,10 @@ fn load() -> Settings {
     // Sizes looked as before for those who had Voyager before the setting.
     if !kf.has_key(GROUP, "list_size_format").unwrap_or(false) {
         s.list_size_format = "standard".into();
+    }
+    // The same for dates, which were "locale" until then.
+    if !kf.has_key(GROUP, "date_format").unwrap_or(false) {
+        s.date_format = "locale".into();
     }
     s
 }

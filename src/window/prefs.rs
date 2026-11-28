@@ -581,7 +581,7 @@ impl AppWindow {
         // Each choice shows how a date looks with it, as in Caja.
         let dates = gtk::ComboBoxText::new();
         let now = glib::DateTime::now_local().map(|d| d.to_unix()).unwrap_or(0);
-        for (id, name) in [("informal", tr("Informal")), ("locale", tr("Your language’s")), ("iso", tr("ISO"))] {
+        for (id, name) in [("windows", tr("Short (Windows)")), ("informal", tr("Informal")), ("locale", tr("Your language’s")), ("iso", tr("ISO"))] {
             util::set_date_format(id);
             // TRANSLATORS: a date format's name and how a date looks with it.
             dates.append(Some(id), &fill(&tr("{format}: {example}"), &[("format", &name), ("example", &util::format_time(now))]));

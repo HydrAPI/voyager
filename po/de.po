@@ -3981,6 +3981,9 @@ msgid "ISO"
 msgstr "ISO"
 
 #: src/window/prefs.rs:569
+msgid "Short (Windows)"
+msgstr "Kurz (Windows)"
+
 msgid "Informal"
 msgstr "Umgangssprachlich"
 

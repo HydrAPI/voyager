@@ -161,7 +161,6 @@ pub(super) fn list_columns(tree_view: &gtk::TreeView, list_size: &Rc<Cell<i32>>)
         r.set_property("ellipsize", pango::EllipsizeMode::End);
         CellLayoutExt::pack_start(&c, &r, true);
         let held = match d.id {
-            "size" => Some(COL_SIZE_TEXT),
             "type" => Some(COL_TYPE),
             "mtime" => Some(COL_MTIME_TEXT),
             "orig" => Some(COL_ORIG),
@@ -174,7 +173,7 @@ pub(super) fn list_columns(tree_view: &gtk::TreeView, list_size: &Rc<Cell<i32>>)
                 CellLayoutExt::set_cell_data_func(
                     &c,
                     &r,
-                    Some(Box::new(move |_, cell, m, it| cell.set_property("text", crate::details::text(id, m, it)))),
+                    Some(Box::new(move |_, cell, m, it| cell.set_property("text", crate::details::list_text(id, m, it)))),
                 );
             }
         }
