@@ -17,6 +17,42 @@ pub(super) fn sort_section(more: bool) -> gio::Menu {
     menu
 }
 
+/// The columns of Windows 11's context menu: its icon buttons take one
+/// each, the entries below span them all.
+const CTX_COLUMNS: u32 = 8;
+
+/// An entry of Windows 11's context menu: the icon in a column of its
+/// own, then the label; `action` (None for a submenu) sets whether it's
+/// enabled.
+fn ctx_item(icon: &str, label: &str, action: Option<&str>) -> gtk::MenuItem {
+    let item = gtk::MenuItem::new();
+    let bx = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let img = gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Menu);
+    img.set_pixel_size(16);
+    img.style_context().add_class("voyager-ctx-icon");
+    bx.pack_start(&img, false, false, 0);
+    let text = gtk::Label::new(Some(label));
+    text.set_xalign(0.0);
+    bx.pack_start(&text, true, true, 0);
+    item.add(&bx);
+    if action.is_some() {
+        item.set_action_name(action);
+    }
+    item
+}
+
+/// What "Copy as path" puts on the clipboard: each item's full path (its
+/// address if it has none) in double quotes, one per line, as Explorer.
+fn paths_text(uris: &[String]) -> String {
+    uris.iter()
+        .map(|u| {
+            let path = gio::File::for_uri(u).path().map_or_else(|| u.clone(), |p| p.to_string_lossy().into_owned());
+            format!("\"{path}\"")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 impl AppWindow {
     pub(super) fn build_menubar(&self, bar: &gio::Menu) {
         let section = |items: &[(&str, &str)]| {
@@ -145,7 +181,20 @@ impl AppWindow {
         m
     }
 
+    /// The context menu of the selection (`on_item`) or of the folder's
+    /// empty space: Windows 11's in the Windows 11 look (not in the trash),
+    /// else the classic one.
     pub(super) fn context_menu(self: &Rc<Self>, pane: &Rc<Pane>, event: Option<gdk::Event>, on_item: bool) {
+        if config::with(|s| s.look != "system") && !pane.is_trash() {
+            self.win11_context_menu(pane, event, on_item);
+        } else {
+            self.classic_context_menu(pane, event, on_item);
+        }
+    }
+
+    /// Voyager's full menu (Windows 11's "Show more options"), with every
+    /// entry and the custom actions, in the order set in the preferences.
+    pub(super) fn classic_context_menu(self: &Rc<Self>, pane: &Rc<Pane>, event: Option<gdk::Event>, on_item: bool) {
         let menu = gio::Menu::new();
         let cfg = config::get();
         let shown = |key: &str| !cfg.hidden_menu_items.iter().any(|h| h == key);
@@ -301,37 +350,163 @@ impl AppWindow {
         }
         self.update_action_states();
         let m = gtk::Menu::from_model(&menu);
-        m.set_attach_widget(Some(&pane.active_view()));
-        m.show_all();
-        match event {
-            // A right-click in a column of the columns view that's gone
-            // since (it led to another folder): at the pointer, in the view.
-            Some(e) if e.window().is_some_and(|w| w.is_destroyed()) => {
-                let view = pane.active_view();
-                let pointer = view.display().default_seat().and_then(|s| s.pointer());
-                match (view.window(), pointer) {
-                    (Some(win), Some(ptr)) if e.event_type() == gdk::EventType::ButtonPress => {
-                        // The same click, moved to the view (GTK wants the
-                        // click that opened a menu).
-                        let (_, x, y, _) = win.device_position(&ptr);
-                        let mut click = e.clone();
-                        unsafe {
-                            let b = glib::translate::ToGlibPtrMut::<*mut gdk::ffi::GdkEvent>::to_glib_none_mut(&mut click).0 as *mut gdk::ffi::GdkEventButton;
-                            if !(*b).window.is_null() {
-                                glib::gobject_ffi::g_object_unref((*b).window as *mut _);
-                            }
-                            (*b).window = glib::translate::ToGlibPtr::<*mut gdk::ffi::GdkWindow>::to_glib_full(&win);
-                            (*b).x = x as f64;
-                            (*b).y = y as f64;
-                        }
-                        m.popup_at_pointer(Some(&click));
-                    }
-                    _ => m.popup_at_widget(&view, gdk::Gravity::Center, gdk::Gravity::NorthWest, None),
-                }
+        popup_context(&m, pane, event);
+    }
+
+    /// Windows 11 File Explorer's context menu: for items, a row of
+    /// icon buttons (Cut, Copy, Rename, Delete) above the common entries;
+    /// for the empty space, Explorer's View, Sort by, Refresh, Paste,
+    /// Undo, New and Properties. "Show more options" opens the classic one.
+    fn win11_context_menu(self: &Rc<Self>, pane: &Rc<Pane>, event: Option<gdk::Event>, on_item: bool) {
+        self.add_win11_menu_actions();
+        let sel = pane.selected();
+        let on_sel = on_item && !sel.is_empty();
+        let m = gtk::Menu::new();
+        m.style_context().add_class("voyager-ctx");
+        let mut row = 0;
+        let put = |row: &mut u32, w: &gtk::MenuItem| {
+            m.attach(w, 0, CTX_COLUMNS, *row, *row + 1);
+            *row += 1;
+        };
+        let sep = || gtk::SeparatorMenuItem::new().upcast::<gtk::MenuItem>();
+        let icon = crate::icons::own_or;
+        if on_sel {
+            for (i, (own, system, tip, action)) in [
+                ("voyager-cut-symbolic", "edit-cut-symbolic", tr("Cut"), "win.cut"),
+                ("voyager-copy-symbolic", "edit-copy-symbolic", tr("Copy"), "win.copy"),
+                ("voyager-rename-symbolic", "document-edit-symbolic", tr("Rename"), "win.rename"),
+                ("voyager-delete-symbolic", "user-trash-symbolic", tr("Delete"), "win.trash"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let item = gtk::MenuItem::new();
+                item.style_context().add_class("voyager-ctx-button");
+                let img = gtk::Image::from_icon_name(Some(icon(own, system)), gtk::IconSize::Menu);
+                img.set_pixel_size(16);
+                item.add(&img);
+                item.set_tooltip_text(Some(tip.as_str()));
+                item.set_action_name(Some(action));
+                m.attach(&item, i as u32, i as u32 + 1, 0, 1);
             }
-            Some(e) => m.popup_at_pointer(Some(&e)),
-            None => m.popup_at_widget(&pane.active_view(), gdk::Gravity::Center, gdk::Gravity::NorthWest, None),
+            row = 1;
+            let all_dirs = sel.iter().all(|r| r.is_dir);
+            if all_dirs {
+                put(&mut row, &ctx_item(icon("voyager-new-tab-symbolic", "tab-new-symbolic"), &tr("Open in new tab"), Some("win.open-new-tab")));
+                put(&mut row, &ctx_item(icon("voyager-new-window-symbolic", "window-new-symbolic"), &tr("Open in new window"), Some("win.open-new-window")));
+                if let [r] = sel.as_slice() {
+                    let pinned = util::read_bookmarks().iter().any(|(u, _)| *u == r.uri);
+                    let (own, label) = if pinned { ("voyager-unpin-symbolic", tr("Unpin from Quick access")) } else { ("voyager-pin-symbolic", tr("Pin to Quick access")) };
+                    put(&mut row, &ctx_item(icon(own, "view-pin-symbolic"), &label, Some("win.toggle-pin")));
+                }
+            } else {
+                put(&mut row, &ctx_item(icon("voyager-open-symbolic", "document-open-symbolic"), &tr("Open"), Some("win.open")));
+                let with = ctx_item(icon("voyager-open-with-symbolic", "system-run-symbolic"), &tr("Open with"), None);
+                with.set_submenu(Some(&gtk::Menu::from_model(&self.open_with_menu(&sel))));
+                put(&mut row, &with);
+            }
+            if util::archiver_command().is_some() {
+                if sel.iter().all(|r| util::is_archive(&r.ctype)) {
+                    put(&mut row, &ctx_item(icon("voyager-extract-symbolic", "package-x-generic-symbolic"), &tr("Extract All…"), Some("win.extract")));
+                }
+                put(&mut row, &ctx_item(icon("voyager-compress-symbolic", "package-x-generic-symbolic"), &tr("Compress to ZIP file"), Some("win.compress")));
+            }
+            put(&mut row, &ctx_item(icon("voyager-copy-path-symbolic", "edit-copy-symbolic"), &tr("Copy as path"), Some("win.copy-as-path")));
+            put(&mut row, &ctx_item(icon("voyager-properties-symbolic", "document-properties-symbolic"), &tr("Properties"), Some("win.properties")));
+            if all_dirs && sel.len() == 1 {
+                put(&mut row, &ctx_item(icon("voyager-terminal-symbolic", "utilities-terminal-symbolic"), &tr("Open in Terminal"), Some("win.terminal")));
+            }
+        } else {
+            let view = gio::Menu::new();
+            for (label, action) in [
+                (n_("E_xtra Large Icons"), "win.explorer-view::xl"),
+                (n_("_Large Icons"), "win.explorer-view::l"),
+                (n_("_Medium Icons"), "win.explorer-view::m"),
+                (n_("_Small Icons"), "win.explorer-view::s"),
+                (n_("L_ist"), "win.explorer-view::list"),
+                (n_("_Details"), "win.explorer-view::details"),
+            ] {
+                view.append(Some(&tr(label)), Some(action));
+            }
+            let sort = gio::Menu::new();
+            sort.append_section(None, &sort_section(false));
+            sort.append_section(None, &sort_section(true));
+            let order = gio::Menu::new();
+            order.append(Some(&tr("_Reversed Order")), Some("win.sort-desc"));
+            order.append(Some(&tr("_Folders Before Files")), Some("win.folders-first"));
+            sort.append_section(None, &order);
+            let new = gio::Menu::new();
+            let folder = gio::Menu::new();
+            folder.append(Some(&tr("_Folder")), Some("win.new-folder"));
+            new.append_section(None, &folder);
+            new.append_section(None, &self.templates_menu);
+            for (own, system, label, sub) in [
+                ("voyager-view-symbolic", "view-grid-symbolic", tr("View"), view),
+                ("voyager-sort-symbolic", "view-sort-ascending-symbolic", tr("Sort by"), sort),
+            ] {
+                let item = ctx_item(icon(own, system), &label, None);
+                item.set_submenu(Some(&gtk::Menu::from_model(&sub)));
+                put(&mut row, &item);
+            }
+            put(&mut row, &ctx_item(icon("voyager-refresh-symbolic", "view-refresh-symbolic"), &tr("Refresh"), Some("win.reload")));
+            put(&mut row, &sep());
+            put(&mut row, &ctx_item(icon("voyager-paste-symbolic", "edit-paste-symbolic"), &tr("Paste"), Some("win.paste")));
+            put(&mut row, &ctx_item(icon("voyager-undo-symbolic", "edit-undo-symbolic"), &tr("Undo"), Some("win.undo")));
+            put(&mut row, &sep());
+            let item = ctx_item(icon("voyager-new-symbolic", "list-add-symbolic"), &tr("New"), None);
+            item.set_submenu(Some(&gtk::Menu::from_model(&new)));
+            put(&mut row, &item);
+            put(&mut row, &sep());
+            put(&mut row, &ctx_item(icon("voyager-properties-symbolic", "document-properties-symbolic"), &tr("Properties"), Some("win.properties")));
         }
+        put(&mut row, &sep());
+        let more = ctx_item(icon("voyager-more-symbolic", "view-more-symbolic"), &tr("Show more options"), None);
+        {
+            let w = Rc::downgrade(self);
+            let pane = pane.clone();
+            let event = event.clone();
+            more.connect_activate(move |_| {
+                let (w, pane, event) = (w.clone(), pane.clone(), event.clone());
+                // Once this menu has let go of the pointer.
+                glib::idle_add_local_once(move || {
+                    if let Some(w) = w.upgrade() {
+                        w.classic_context_menu(&pane, event, on_item);
+                    }
+                });
+            });
+        }
+        put(&mut row, &more);
+        self.update_action_states();
+        popup_context(&m, pane, event);
+    }
+
+    /// The actions only Windows 11's menu has: Copy as path and Pin to
+    /// (or Unpin from) Quick access. Added the first time it opens.
+    fn add_win11_menu_actions(self: &Rc<Self>) {
+        if self.window.lookup_action("copy-as-path").is_some() {
+            return;
+        }
+        self.add("copy-as-path", |w| {
+            let Some(p) = w.current_pane() else { return };
+            let text = paths_text(&p.selected_uris());
+            if !text.is_empty() {
+                gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD).set_text(&text);
+            }
+        });
+        // The selected folder (else the open one) in or out of the
+        // bookmarks, which are Quick access in the navigation pane.
+        self.add("toggle-pin", |w| {
+            let Some(p) = w.current_pane() else { return };
+            let uri = match p.selected().as_slice() {
+                [r] if r.is_dir => r.uri.clone(),
+                _ => p.current().uri().to_string(),
+            };
+            let pinned = util::read_bookmarks().iter().any(|(u, _)| *u == uri);
+            let done = if pinned { util::edit_bookmarks(|b| b.retain(|(u, _)| *u != uri)) } else { util::add_bookmark(&uri).map(|_| ()) };
+            if let Err(e) = done {
+                util::error_dialog(Some(w.window.upcast_ref()), &tr("Could not change Quick access"), &e.to_string());
+            }
+        });
     }
 
     /// Runs custom action `target` ("index", or "index/bg" for the menu of the
@@ -348,5 +523,53 @@ impl AppWindow {
         if let Err(e) = util::spawn_in_dir(&[actions::shell().into(), std::ffi::OsString::from("-c"), cmd], Some(&dir)) {
             util::error_dialog(Some(self.window.upcast_ref()), &fill(&tr("Could not run “{name}”"), &[("name", &a.name)]), &e);
         }
+    }
+}
+
+/// Opens context menu `m` for `pane`'s view: at the click `event`, or
+/// (from the keyboard) over the view.
+fn popup_context(m: &gtk::Menu, pane: &Rc<Pane>, event: Option<gdk::Event>) {
+    m.set_attach_widget(Some(&pane.active_view()));
+    m.show_all();
+    match event {
+        // A right-click in a column of the columns view that's gone
+        // since (it led to another folder): at the pointer, in the view.
+        Some(e) if e.window().is_some_and(|w| w.is_destroyed()) => {
+            let view = pane.active_view();
+            let pointer = view.display().default_seat().and_then(|s| s.pointer());
+            match (view.window(), pointer) {
+                (Some(win), Some(ptr)) if e.event_type() == gdk::EventType::ButtonPress => {
+                    // The same click, moved to the view (GTK wants the
+                    // click that opened a menu).
+                    let (_, x, y, _) = win.device_position(&ptr);
+                    let mut click = e.clone();
+                    unsafe {
+                        let b = glib::translate::ToGlibPtrMut::<*mut gdk::ffi::GdkEvent>::to_glib_none_mut(&mut click).0 as *mut gdk::ffi::GdkEventButton;
+                        if !(*b).window.is_null() {
+                            glib::gobject_ffi::g_object_unref((*b).window as *mut _);
+                        }
+                        (*b).window = glib::translate::ToGlibPtr::<*mut gdk::ffi::GdkWindow>::to_glib_full(&win);
+                        (*b).x = x as f64;
+                        (*b).y = y as f64;
+                    }
+                    m.popup_at_pointer(Some(&click));
+                }
+                _ => m.popup_at_widget(&view, gdk::Gravity::Center, gdk::Gravity::NorthWest, None),
+            }
+        }
+        Some(e) => m.popup_at_pointer(Some(&e)),
+        None => m.popup_at_widget(&pane.active_view(), gdk::Gravity::Center, gdk::Gravity::NorthWest, None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copy_as_path_quotes_each_path_on_its_own_line() {
+        let uris = ["file:///home/me/a%20b.txt".to_string(), "file:///tmp/dir".to_string(), "smb://server/share/x".to_string()];
+        assert_eq!(paths_text(&uris), "\"/home/me/a b.txt\"\n\"/tmp/dir\"\n\"smb://server/share/x\"");
+        assert_eq!(paths_text(&[]), "");
     }
 }

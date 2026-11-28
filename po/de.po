@@ -4728,3 +4728,35 @@ msgstr "Verkleinern"
 
 msgid "Close"
 msgstr "Schließen"
+msgid "Open with"
+msgstr "Öffnen mit"
+
+msgid "Extract All…"
+msgstr "Alle extrahieren…"
+
+msgid "Compress to ZIP file"
+msgstr "In ZIP-Datei komprimieren"
+
+msgid "Copy as path"
+msgstr "Als Pfad kopieren"
+
+msgid "Pin to Quick access"
+msgstr "An Schnellzugriff anheften"
+
+msgid "Unpin from Quick access"
+msgstr "Vom Schnellzugriff lösen"
+
+msgid "Show more options"
+msgstr "Weitere Optionen anzeigen"
+
+msgid "Sort by"
+msgstr "Sortieren nach"
+
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+msgid "Undo"
+msgstr "Rückgängig machen"
+
+msgid "Could not change Quick access"
+msgstr "Der Schnellzugriff konnte nicht geändert werden"

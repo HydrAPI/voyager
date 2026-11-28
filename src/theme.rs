@@ -496,6 +496,18 @@ flowbox.thispc-w11 progressbar.thispc-bar progress {
 }
 flowbox.thispc-w11 progressbar.thispc-bar.critical progress { background-color: #da2626; }
 /* ---- end of This PC, Windows 11 layout */
+
+/* ---- context menu (Windows 11's: window/menus.rs, win11_context_menu) */
+menu.voyager-ctx { min-width: 260px; padding: 4px; border-radius: 8px; background-color: @w_menu; border: 1px solid @w_menu_border; }
+.csd.popup decoration { border-radius: 8px; box-shadow: 0 8px 16px rgba(0,0,0,0.14), 0 0 2px rgba(0,0,0,0.1); }
+menu.voyager-ctx menuitem { min-height: 32px; padding: 0 8px 0 0; border-radius: 4px; font-size: 9pt; }
+menu.voyager-ctx menuitem:hover { background-color: @w_hover; }
+menu.voyager-ctx menuitem image.voyager-ctx-icon { min-width: 32px; margin-right: 4px; }
+menu.voyager-ctx menuitem.voyager-ctx-button { min-width: 32px; min-height: 32px; padding: 0; margin: 0 2px 4px 0; }
+menu.voyager-ctx menuitem.voyager-ctx-button image { min-width: 32px; }
+menu.voyager-ctx menuitem arrow { min-width: 16px; min-height: 16px; margin-right: 4px; }
+menu.voyager-ctx separator { margin: 4px -4px; min-height: 1px; background-color: @w_border; }
+/* ---- end of the context menu */
 "#;
 
 /// Over the application level, so it beats Voyager's own per-widget CSS
