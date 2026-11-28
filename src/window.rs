@@ -302,6 +302,73 @@ pub fn refresh_everywhere(files: &[gio::File]) {
     });
 }
 
+/// One tab of the title bar (see AppWindow::rebuild_title_tabs), showing
+/// `page` of `nb`: a click shows it, a middle click or its button closes it.
+fn title_tab(pane: &Rc<Pane>, nb: &gtk::Notebook, page: &gtk::Widget, selected: bool) -> gtk::EventBox {
+    let ev = gtk::EventBox::new();
+    ev.style_context().add_class("voyager-title-tab");
+    if selected {
+        ev.style_context().add_class("voyager-selected");
+    }
+    let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    bx.pack_start(&gtk::Image::from_icon_name(Some("folder"), gtk::IconSize::Menu), false, false, 0);
+    let label = gtk::Label::new(None);
+    label.set_ellipsize(pango::EllipsizeMode::End);
+    label.set_xalign(0.0);
+    label.set_width_chars(12);
+    label.set_max_width_chars(20);
+    // The pane keeps its notebook label up to date: follow it.
+    pane.tab_label.bind_property("label", &label, "label").sync_create().build();
+    pane.tab_label.bind_property("tooltip-text", &ev, "tooltip-text").sync_create().build();
+    bx.pack_start(&label, true, true, 0);
+    let close = gtk::Button::from_icon_name(Some("window-close-symbolic"), gtk::IconSize::Menu);
+    close.set_relief(gtk::ReliefStyle::None);
+    close.set_focus_on_click(false);
+    close.set_tooltip_text(Some(&tr("Close tab")));
+    let close_pane = {
+        let wp = Rc::downgrade(pane);
+        move || {
+            if let Some(p) = wp.upgrade() {
+                if let Some(s) = owner_of(&p) {
+                    s.close_tab(&p);
+                }
+            }
+        }
+    };
+    {
+        let close_pane = close_pane.clone();
+        close.connect_clicked(move |_| close_pane());
+    }
+    bx.pack_start(&close, false, false, 0);
+    ev.add(&bx);
+    let (nb, page) = (nb.downgrade(), page.downgrade());
+    ev.connect_button_press_event(move |_, e| match e.button() {
+        1 => {
+            if let (Some(nb), Some(page)) = (nb.upgrade(), page.upgrade()) {
+                nb.set_current_page(nb.page_num(&page));
+            }
+            glib::Propagation::Stop
+        }
+        2 => {
+            close_pane();
+            glib::Propagation::Stop
+        }
+        _ => glib::Propagation::Proceed,
+    });
+    // An event box gets no hover state by itself.
+    ev.connect_enter_notify_event(|w, _| {
+        w.set_state_flags(gtk::StateFlags::PRELIGHT, false);
+        glib::Propagation::Proceed
+    });
+    ev.connect_leave_notify_event(|w, e| {
+        if e.detail() != gdk::NotifyType::Inferior {
+            w.unset_state_flags(gtk::StateFlags::PRELIGHT);
+        }
+        glib::Propagation::Proceed
+    });
+    ev
+}
+
 fn for_all_panes(f: impl Fn(&Rc<Pane>)) {
     for w in all_windows() {
         for p in w.panes.borrow().iter() {
@@ -331,6 +398,12 @@ pub struct AppWindow {
     /// Set while tabs are moved between our own panes, so the brief moment
     /// with no tabs isn't mistaken for the window being emptied.
     moving_tabs: Cell<bool>,
+    /// The tabs in the title bar (Preferences: Tabs in the title bar), as
+    /// in Explorer: they mirror the main pane's tabs, whose own tab bar is
+    /// hidden then. In split view the panes show their own tab bars again.
+    title_strip: Option<gtk::Box>,
+    /// A rebuild of title_strip is queued.
+    title_pending: Cell<bool>,
     sidebar: Rc<crate::sidebar::Sidebar>,
     paned: gtk::Paned,
     back_btn: gtk::Button,
@@ -424,6 +497,26 @@ impl AppWindow {
 
         let vbox = gtk::Box::new(gtk::Orientation::Vertical, 0);
         window.add(&vbox);
+
+        // ---------------- title bar with the tabs (Explorer's)
+        let title_strip = s.title_tabs.then(|| {
+            let header = gtk::HeaderBar::new();
+            header.set_show_close_button(true);
+            header.style_context().add_class("voyager-titlebar-tabs");
+            let strip = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            strip.set_halign(gtk::Align::Start);
+            // Many tabs scroll instead of widening the window. The tabs take
+            // the title's place: no title text, as in Explorer.
+            let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+            scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
+            scroll.set_propagate_natural_width(true);
+            scroll.set_hexpand(true);
+            scroll.add(&strip);
+            header.set_custom_title(Some(&scroll));
+            header.show_all();
+            window.set_titlebar(Some(&header));
+            strip
+        });
 
         // ---------------- command bar (Explorer's: New, clipboard, Sort, View)
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
@@ -826,6 +919,8 @@ impl AppWindow {
             window: window.clone(),
             active_nb: RefCell::new(notebook.clone()),
             moving_tabs: Cell::new(false),
+            title_strip,
+            title_pending: Cell::new(false),
             notebook,
             notebook2,
             split,
@@ -2047,8 +2142,17 @@ impl AppWindow {
             });
         }
         {
+            let w = w.clone();
+            nb.connect_page_reordered(move |_, _, _| {
+                if let Some(s) = w.upgrade() {
+                    s.queue_title_tabs();
+                }
+            });
+        }
+        {
             nb.connect_switch_page(move |nb, page, _| {
                 let Some(s) = w.upgrade() else { return };
+                s.queue_title_tabs();
                 // Tabs opened from now on go after the chosen one.
                 s.last_opened.borrow_mut().take();
                 if *nb != s.active() {
@@ -2359,9 +2463,53 @@ impl AppWindow {
 
     fn update_tabs_visibility(&self) {
         let always = config::with(|s| s.always_show_tabs);
+        let in_title = self.title_strip.is_some() && !self.split_on();
         for nb in [&self.notebook, &self.notebook2] {
-            nb.set_show_tabs(nb.n_pages() > 1 || always);
+            nb.set_show_tabs(!in_title && (nb.n_pages() > 1 || always));
         }
+        self.queue_title_tabs();
+    }
+
+    /// Rebuilds the title bar's tabs once the notebook has settled (it
+    /// signals a switch before the new page is current).
+    fn queue_title_tabs(&self) {
+        if self.title_strip.is_none() || self.title_pending.replace(true) {
+            return;
+        }
+        let win = self.window.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(w) = all_windows().into_iter().find(|w| w.window == win) {
+                w.title_pending.set(false);
+                w.rebuild_title_tabs();
+            }
+        });
+    }
+
+    fn rebuild_title_tabs(&self) {
+        let Some(strip) = &self.title_strip else { return };
+        for c in strip.children() {
+            strip.remove(&c);
+        }
+        if !self.split_on() {
+            let nb = &self.notebook;
+            let current = nb.current_page();
+            for i in 0..nb.n_pages() {
+                let Some(page) = nb.nth_page(Some(i)) else { continue };
+                let pane = self.panes.borrow().iter().find(|p| p.root.upcast_ref::<gtk::Widget>() == &page).cloned();
+                if let Some(pane) = pane {
+                    strip.pack_start(&title_tab(&pane, nb, &page, current == Some(i)), false, false, 0);
+                }
+            }
+        }
+        let add = gtk::Button::from_icon_name(Some("list-add-symbolic"), gtk::IconSize::Menu);
+        add.set_relief(gtk::ReliefStyle::None);
+        add.set_focus_on_click(false);
+        add.set_valign(gtk::Align::Center);
+        add.set_tooltip_text(Some(&tr("New tab")));
+        add.set_action_name(Some("win.new-tab"));
+        add.style_context().add_class("voyager-title-new-tab");
+        strip.pack_start(&add, false, false, 0);
+        strip.show_all();
     }
 
     pub fn current_pane(&self) -> Option<Rc<Pane>> {

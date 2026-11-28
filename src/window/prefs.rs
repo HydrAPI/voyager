@@ -662,6 +662,14 @@ impl AppWindow {
             |_| all_windows().iter().for_each(|w| w.update_tabs_visibility()),
         );
         f.indent(&dp, tabs.upcast_ref());
+        let title_tabs = setting_check(
+            &tr("Tabs in the title bar"),
+            Some(&tr("Show the tabs in the window's title bar, as Windows Explorer does. Turn it off to keep the window manager's title bar (with a tiling window manager, say). Applies to windows opened from now on")),
+            s.title_tabs,
+            |s, v| s.title_tabs = v,
+            |_| {},
+        );
+        f.indent(&dp, title_tabs.upcast_ref());
         let text = setting_check(
             &tr("Show te_xt on toolbar buttons"),
             Some(&tr("The Back and Forward buttons show their name next to the icon")),

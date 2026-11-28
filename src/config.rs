@@ -153,6 +153,10 @@ settings! {
     status_hidden: bool = false,
     /// Show the tab bar even with one tab (so that tab can be dragged).
     always_show_tabs: bool = false,
+    /// The tabs sit in the window's title bar (a client-side one), as in
+    /// Windows Explorer; off, the window manager draws the title bar and
+    /// the tabs show above the folder. Read when a window opens.
+    title_tabs: bool = true,
     /// Text next to the icons of toolbar buttons (Back, Forward).
     toolbar_text: bool = false,
     /// Shell that runs custom context menu actions, as `<shell> -c <command>`.

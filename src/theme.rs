@@ -111,6 +111,22 @@ notebook > header tabs tab:checked {
     background-color: @theme_bg_color; border-color: @borders; border-radius: 8px 8px 0 0; box-shadow: none;
 }
 
+/* ---- tabs in the title bar (Explorer's) */
+headerbar.voyager-titlebar-tabs {
+    background-image: none; background-color: mix(@theme_bg_color, @theme_fg_color, 0.08);
+    border: none; box-shadow: none; padding: 6px 6px 0 6px; min-height: 0;
+}
+headerbar.voyager-titlebar-tabs > box > button.titlebutton { margin-bottom: 6px; }
+.voyager-titlebar-tabs scrolledwindow, .voyager-titlebar-tabs scrolledwindow > viewport { background-color: transparent; border: none; }
+.voyager-title-tab {
+    background-color: transparent; border-radius: 8px 8px 0 0; padding: 4px 6px 6px 10px; margin-right: 2px;
+    min-height: 26px;
+}
+.voyager-title-tab:hover { background-color: alpha(@theme_fg_color, 0.07); }
+.voyager-title-tab.voyager-selected { background-color: @theme_bg_color; }
+.voyager-title-tab button { padding: 2px; min-height: 16px; min-width: 16px; border-radius: 4px; }
+.voyager-title-new-tab { margin-left: 2px; margin-bottom: 4px; border-radius: 4px; }
+
 /* ---- status bar */
 statusbar, .voyager-statusbar { border-top: 1px solid @borders; background-color: @theme_bg_color; padding: 0 6px; }
 .voyager-statusbar label { font-size: 0.9em; color: alpha(@theme_fg_color, 0.75); }

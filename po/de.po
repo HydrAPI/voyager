@@ -4062,6 +4062,12 @@ msgstr "_Reiterleiste immer anzeigen"
 msgid "Also show it when a window has only one tab, so that tab can be dragged to another window or out into a new one"
 msgstr "Die Reiterleiste auch zeigen, wenn ein Fenster nur einen Reiter hat, damit dieser in ein anderes Fenster oder heraus in ein neues gezogen werden kann"
 
+msgid "Tabs in the title bar"
+msgstr "Reiter in der Titelleiste"
+
+msgid "Show the tabs in the window's title bar, as Windows Explorer does. Turn it off to keep the window manager's title bar (with a tiling window manager, say). Applies to windows opened from now on"
+msgstr "Die Reiter in der Titelleiste des Fensters zeigen, wie der Windows Explorer. Ausgeschaltet bleibt die Titelleiste der Fensterverwaltung (etwa bei einer kachelnden Fensterverwaltung). Gilt für Fenster, die ab jetzt geöffnet werden"
+
 #: src/window/prefs.rs:651
 msgid "Show te_xt on toolbar buttons"
 msgstr "Te_xt auf Knöpfen der Werkzeugleiste anzeigen"
