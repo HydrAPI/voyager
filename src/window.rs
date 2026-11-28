@@ -614,21 +614,29 @@ impl AppWindow {
         sort_order.append(Some(&tr("_Folders Before Files")), Some("win.folders-first"));
         sort_menu.append_section(None, &sort_order);
         toolbar.pack_start(&menu_button("view-sort-descending-symbolic", &tr("Sort"), &sort_menu), false, false, 0);
+        // Explorer's View menu: the layouts, then the Show submenu.
         let view_menu = gio::Menu::new();
         let modes = gio::Menu::new();
-        for (label, action) in [(n_("_Icons"), "win.view-mode::icon"), (n_("_List"), "win.view-mode::list"), (n_("_Compact"), "win.view-mode::compact"), (n_("C_olumns"), "win.view-mode::columns")] {
+        for (label, action) in [
+            (n_("E_xtra Large Icons"), "win.explorer-view::xl"),
+            (n_("_Large Icons"), "win.explorer-view::l"),
+            (n_("_Medium Icons"), "win.explorer-view::m"),
+            (n_("_Small Icons"), "win.explorer-view::s"),
+            (n_("L_ist"), "win.explorer-view::list"),
+            (n_("_Details"), "win.explorer-view::details"),
+        ] {
             modes.append(Some(&tr(label)), Some(action));
         }
         view_menu.append_section(None, &modes);
-        let zoom = gio::Menu::new();
-        for (label, action) in [(n_("Zoom _In"), "win.zoom-in"), (n_("Zoom _Out"), "win.zoom-out"), (n_("Normal Si_ze"), "win.zoom-normal")] {
-            zoom.append(Some(&tr(label)), Some(action));
+        let columns = gio::Menu::new();
+        columns.append(Some(&tr("C_olumns")), Some("win.view-mode::columns"));
+        view_menu.append_section(None, &columns);
+        let show_items = gio::Menu::new();
+        for (label, action) in [(n_("_Navigation Pane"), "win.show-sidebar"), (n_("D_etails Pane"), "win.info-panel"), (n_("_Hidden Items"), "win.show-hidden")] {
+            show_items.append(Some(&tr(label)), Some(action));
         }
-        view_menu.append_section(None, &zoom);
         let show = gio::Menu::new();
-        for (label, action) in [(n_("Show _Hidden Files"), "win.show-hidden"), (n_("_Side Pane"), "win.show-sidebar"), (n_("_Info Panel"), "win.info-panel"), (n_("St_atusbar"), "win.show-statusbar")] {
-            show.append(Some(&tr(label)), Some(action));
-        }
+        show.append_submenu(Some(&tr("S_how")), &show_items);
         view_menu.append_section(None, &show);
         toolbar.pack_start(&menu_button("view-grid-symbolic", &tr("View"), &view_menu), false, false, 0);
         // Explorer's "See more" (…) menu.
@@ -1325,16 +1333,19 @@ impl AppWindow {
         self.add("zoom-in", |w| {
             if let Some(p) = w.current_pane() {
                 p.zoom(1);
+                w.set_state("explorer-view", explorer_view(p.mode()).to_variant());
             }
         });
         self.add("zoom-out", |w| {
             if let Some(p) = w.current_pane() {
                 p.zoom(-1);
+                w.set_state("explorer-view", explorer_view(p.mode()).to_variant());
             }
         });
         self.add("zoom-normal", |w| {
             if let Some(p) = w.current_pane() {
                 p.zoom_reset();
+                w.set_state("explorer-view", explorer_view(p.mode()).to_variant());
             }
         });
         self.add("add-bookmark", |w| {
@@ -1522,7 +1533,22 @@ impl AppWindow {
                 }
                 p.user_chose_mode(ViewMode::from_str(&v));
                 p.grab_focus();
+                w.set_state("explorer-view", explorer_view(p.mode()).to_variant());
             }
+        });
+        // Explorer's layouts: the icon sizes are the icon view at four zoom
+        // levels, List is the compact view and Details the list view.
+        self.add_radio("explorer-view", explorer_view(ViewMode::from_str(&s.default_view)), |w, v| {
+            let Some(p) = w.current_pane() else { return };
+            let mode = match v.as_str() {
+                "list" => "compact",
+                "details" => "list",
+                _ => "icon",
+            };
+            if let Some(size) = explorer_icon_size(&v) {
+                p.set_icon_size(size);
+            }
+            w.window.activate_action("view-mode", Some(&mode.to_variant()));
         });
         self.add_radio("sort-by", &s.sort_by, |w, v| {
             if let Some(p) = w.current_pane() {
@@ -2648,6 +2674,7 @@ impl AppWindow {
         }
         self.sidebar.set_location(&f);
         self.set_state("view-mode", pane.mode().as_str().to_variant());
+        self.set_state("explorer-view", explorer_view(pane.mode()).to_variant());
         self.set_state("info-panel", pane.info_panel_on().to_variant());
         let (by, desc) = pane.sort_state();
         self.set_state("sort-by", by.to_variant());
@@ -4083,6 +4110,28 @@ fn subfolders(dir: &gio::File) -> Vec<(String, gio::File)> {
     out
 }
 
+/// Explorer's four icon layouts and the icon size each stands for.
+const EXPLORER_ICONS: [(&str, i32); 4] = [("s", 24), ("m", 48), ("l", 96), ("xl", 256)];
+
+fn explorer_icon_size(layout: &str) -> Option<i32> {
+    EXPLORER_ICONS.iter().find(|(n, _)| *n == layout).map(|(_, s)| *s)
+}
+
+/// The icon layout nearest to an icon size.
+fn explorer_icons_for(size: i32) -> &'static str {
+    EXPLORER_ICONS.iter().min_by_key(|(_, s)| (s - size).abs()).map_or("m", |(n, _)| n)
+}
+
+/// The state of win.explorer-view for a pane in `mode`.
+fn explorer_view(mode: ViewMode) -> &'static str {
+    match mode {
+        ViewMode::Icon => explorer_icons_for(config::with(|s| s.icon_size)),
+        ViewMode::Compact => "list",
+        ViewMode::List => "details",
+        ViewMode::Columns => "columns",
+    }
+}
+
 fn location_text(f: &gio::File) -> String {
     match f.path() {
         Some(p) => p.to_string_lossy().to_string(),
@@ -4134,6 +4183,20 @@ fn parse_location(text: &str, base: Option<gio::File>) -> gio::File {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explorer_icon_layouts_match_the_nearest_size() {
+        assert_eq!(explorer_icons_for(24), "s");
+        assert_eq!(explorer_icons_for(32), "s");
+        assert_eq!(explorer_icons_for(48), "m");
+        assert_eq!(explorer_icons_for(64), "m");
+        assert_eq!(explorer_icons_for(96), "l");
+        assert_eq!(explorer_icons_for(128), "l");
+        assert_eq!(explorer_icons_for(192), "xl");
+        assert_eq!(explorer_icons_for(256), "xl");
+        assert_eq!(explorer_icon_size("xl"), Some(256));
+        assert_eq!(explorer_icon_size("details"), None);
+    }
 
     #[test]
     fn extra_pane_opens_where_preferences_say() {

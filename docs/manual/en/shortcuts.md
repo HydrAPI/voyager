@@ -95,6 +95,12 @@ These are Voyager's usual shortcuts. You can change them, and give other actions
 | List view | <kbd>Ctrl</kbd>+<kbd>2</kbd> |
 | Compact view | <kbd>Ctrl</kbd>+<kbd>3</kbd> |
 | Columns view | <kbd>Ctrl</kbd>+<kbd>4</kbd> |
+| Extra large icons | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> |
+| Large icons | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd> |
+| Medium icons | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>3</kbd> |
+| Small icons | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>4</kbd> |
+| List | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>5</kbd> |
+| Details | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>6</kbd> |
 | Show hidden files | <kbd>Ctrl</kbd>+<kbd>H</kbd> |
 | Side pane | <kbd>F9</kbd> |
 | Extra pane (split view) | <kbd>F3</kbd> |

@@ -4660,3 +4660,45 @@ msgstr "Keine zuletzt besuchten Orte"
 
 msgid "No subfolders"
 msgstr "Keine Unterordner"
+
+msgid "E_xtra Large Icons"
+msgstr "_Extra große Symbole"
+
+msgid "_Large Icons"
+msgstr "_Große Symbole"
+
+msgid "_Medium Icons"
+msgstr "_Mittelgroße Symbole"
+
+msgid "_Small Icons"
+msgstr "_Kleine Symbole"
+
+msgid "L_ist"
+msgstr "_Liste"
+
+msgid "_Details"
+msgstr "_Details"
+
+msgid "_Navigation Pane"
+msgstr "_Navigationsbereich"
+
+msgid "D_etails Pane"
+msgstr "D_etailbereich"
+
+msgid "_Hidden Items"
+msgstr "_Ausgeblendete Elemente"
+
+msgid "S_how"
+msgstr "_Anzeigen"
+
+msgid "Extra large icons"
+msgstr "Extra große Symbole"
+
+msgid "Medium icons"
+msgstr "Mittelgroße Symbole"
+
+msgid "Small icons"
+msgstr "Kleine Symbole"
+
+msgid "List"
+msgstr "Liste"

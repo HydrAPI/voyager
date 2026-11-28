@@ -3357,6 +3357,12 @@ impl Pane {
         self.apply_zoom();
     }
 
+    /// Sets the icon view's size to the zoom level nearest to `size`.
+    pub fn set_icon_size(&self, size: i32) {
+        config::update(|s| s.icon_size = config::snap(&s.icon_levels, size));
+        self.apply_zoom();
+    }
+
     pub fn zoom_reset(&self) {
         config::update(|s| match self.mode.get() {
             ViewMode::Icon => s.icon_size = config::snap(&s.icon_levels, config::NORMAL_ICON),
