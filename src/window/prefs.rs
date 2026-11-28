@@ -512,6 +512,18 @@ impl AppWindow {
                 }
             });
         }
+        f.head(&dp, &tr("Look"));
+        let look = gtk::ComboBoxText::new();
+        look.append(Some("windows11"), &tr("Windows 11"));
+        look.append(Some("system"), &tr("The desktop’s theme"));
+        look.set_active_id(Some(if s.look == "system" { "system" } else { "windows11" }));
+        look.connect_changed(|c| {
+            if let Some(id) = c.active_id() {
+                config::update(|s| s.look = id.to_string());
+                crate::theme::apply_look();
+            }
+        });
+        f.option(&dp, &tr("Look:"), look.upcast_ref());
         f.inline(&dp, &tr("Font:"), &[font.upcast_ref(), system_font.upcast_ref()]);
         f.head(&dp, &tr("Language"));
         // The system's, English, or a translation; each by its own name.

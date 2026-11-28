@@ -296,6 +296,10 @@ settings! {
     /// 14:00), "locale" or "iso". Config files from before "windows"
     /// keep "locale" (see load).
     date_format: String = "windows".into(),
+    /// The look: "windows11" (Windows 11 File Explorer's colors, font and
+    /// sizes over the GTK theme) or "system" (the GTK theme's, with
+    /// Explorer's shapes); see theme::apply_look.
+    look: String = "windows11".into(),
     /// The language of Voyager's texts (a translation's code, "en"), or ""
     /// for the system's; applies when Voyager starts (see i18n).
     language: String = String::new(),
