@@ -49,8 +49,8 @@ Dies sind Voyagers übliche Tastenkürzel. Sie können sie ändern und auch ande
 | Vor | <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Vor</kbd> |
 | Übergeordneten Ordner öffnen | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Rücktaste</kbd> |
 | Persönlicher Ordner | <kbd>Alt</kbd>+<kbd>Pos1</kbd> |
-| Ort eingeben | <kbd>Strg</kbd>+<kbd>L</kbd> |
-| Nach Dateien suchen | <kbd>Strg</kbd>+<kbd>F</kbd> |
+| Ort eingeben | <kbd>Strg</kbd>+<kbd>L</kbd>, <kbd>Alt</kbd>+<kbd>D</kbd> |
+| Nach Dateien suchen | <kbd>Strg</kbd>+<kbd>F</kbd>, <kbd>Strg</kbd>+<kbd>E</kbd> |
 | Neu laden | <kbd>F5</kbd>, <kbd>Strg</kbd>+<kbd>R</kbd> |
 | Abbrechen (Suche oder Ortsleiste schließen) | <kbd>Esc</kbd> |
 
@@ -100,7 +100,7 @@ Dies sind Voyagers übliche Tastenkürzel. Sie können sie ändern und auch ande
 | Zusätzliche Ansicht (geteilte Ansicht) | <kbd>F3</kbd> |
 | Ansichten tauschen (geteilte Ansicht) | <kbd>Strg</kbd>+<kbd>U</kbd> |
 | Die Ansicht unter dem Mauszeiger auswählen | <kbd>Umschalt</kbd>+<kbd>F3</kbd> |
-| Infobereich (für diesen Ordner) | <kbd>F11</kbd> |
+| Infobereich (für diesen Ordner) | <kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>P</kbd> |
 | Vergrößern | <kbd>Strg</kbd>+<kbd>+</kbd>, <kbd>Strg</kbd>+<kbd>=</kbd> |
 | Verkleinern | <kbd>Strg</kbd>+<kbd>-</kbd> |
 | Normale Größe | <kbd>Strg</kbd>+<kbd>0</kbd> |

@@ -49,8 +49,8 @@ These are Voyager's usual shortcuts. You can change them, and give other actions
 | Forward | <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Forward</kbd> |
 | Open parent folder | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Backspace</kbd> |
 | Home folder | <kbd>Alt</kbd>+<kbd>Home</kbd> |
-| Type a location | <kbd>Ctrl</kbd>+<kbd>L</kbd> |
-| Search for files | <kbd>Ctrl</kbd>+<kbd>F</kbd> |
+| Type a location | <kbd>Ctrl</kbd>+<kbd>L</kbd>, <kbd>Alt</kbd>+<kbd>D</kbd> |
+| Search for files | <kbd>Ctrl</kbd>+<kbd>F</kbd>, <kbd>Ctrl</kbd>+<kbd>E</kbd> |
 | Reload | <kbd>F5</kbd>, <kbd>Ctrl</kbd>+<kbd>R</kbd> |
 | Cancel (close search or location bar) | <kbd>Escape</kbd> |
 
@@ -100,7 +100,7 @@ These are Voyager's usual shortcuts. You can change them, and give other actions
 | Extra pane (split view) | <kbd>F3</kbd> |
 | Swap the panes (split view) | <kbd>Ctrl</kbd>+<kbd>U</kbd> |
 | Focus the pane under the mouse pointer | <kbd>Shift</kbd>+<kbd>F3</kbd> |
-| Info panel (for this folder) | <kbd>F11</kbd> |
+| Info panel (for this folder) | <kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>P</kbd> |
 | Zoom in | <kbd>Ctrl</kbd>+<kbd>+</kbd>, <kbd>Ctrl</kbd>+<kbd>=</kbd> |
 | Zoom out | <kbd>Ctrl</kbd>+<kbd>-</kbd> |
 | Normal size | <kbd>Ctrl</kbd>+<kbd>0</kbd> |
