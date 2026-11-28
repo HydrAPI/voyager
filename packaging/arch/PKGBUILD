@@ -34,6 +34,7 @@ optdepends=(
   'engrampa: creating and extracting archives'
   'file-roller: creating and extracting archives'
   'xarchiver: creating and extracting archives'
+  'ark: creating and extracting archives'
   'xterm: Open in Terminal, if no other terminal is installed'
 )
 # Cargo strips the program: there's nothing for a -debug package (which
@@ -88,6 +89,12 @@ package() {
   # The translations build.rs made from po/*.po.
   for mo in target/release/locale/*/LC_MESSAGES/voyager.mo; do
     install -Dm644 "$mo" "$pkgdir/usr/share/locale/${mo#target/release/locale/}"
+  done
+  # The manual's pages build.rs made from docs/manual.
+  # Never a package without them (the loop below would pass without any).
+  test -f target/release/manual/en/index.html
+  find target/release/manual -type f | while read -r f; do
+    install -Dm644 "$f" "$pkgdir/usr/share/voyager/${f#target/release/}"
   done
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 }

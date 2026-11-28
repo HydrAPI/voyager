@@ -7,15 +7,13 @@ gt_session "$@"
 
 gt_display
 gt_voyager "$HOME"
-gdbus call --session --dest $APP_ID --object-path $APP_PATH/window/1 \
-  --method org.gtk.Actions.Activate preferences [] {} >/dev/null & sleep 2
+gt_prefs
 gt_check "Preferences opens" "$(gt_a11y dialogs)" "File Manager Preferences"
 # The page list's first row, then down the list.
-y=180; [ "$BACKEND" = wayland ] && y=194
-gt_click 240 $y
+gt_prefs_page 0
 for i in $(seq 1 10); do gt_shot "page-$i"; gt_key Down; done
 # Custom Actions: the ninth page.
-gt_click 240 $((y + 8 * 39))
+gt_prefs_page 8
 ax=437 ay=354; [ "$BACKEND" = wayland ] && ay=368
 gt_click $ax $ay; gt_type Echo; gt_key Tab; gt_type 'echo %f'; gt_key Return; gt_shot action-added
 gt_check "an action added is saved" "$(grep -c '^name=Echo' "$XDG_CONFIG_HOME/voyager/actions.conf" 2>/dev/null)" "1"

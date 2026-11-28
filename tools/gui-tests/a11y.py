@@ -14,10 +14,11 @@ same on X11 and Wayland, where window titles can't be read otherwise.
                         window whose name or tooltip starts with TEXT (to
                         click it with real input)
     a11y.py dialog-tabs the tab names of its first dialog, in order
-    a11y.py buttons     its first dialog's buttons: "name|on" or "name|off"
-    a11y.py labels      its first dialog's texts (labels), a line each
+    a11y.py buttons     its first dialog's (or message box's) buttons: "name|on"
+                        or "name|off"
+    a11y.py labels      its first dialog's (or message box's) texts, a line each
     a11y.py window-labels  the main windows' texts (status bar, side pane, …)
-    a11y.py press-in TITLE TEXT  presses that button in its window TITLE
+    a11y.py press-in TITLE TEXT  presses that button (or check box) in its window TITLE
                         (* for any), as a screen reader would
     a11y.py labels-in TITLE  the texts in its window called TITLE, in order
     a11y.py focused-text  the text of the text field that has the focus
@@ -52,8 +53,10 @@ def windows(app, roles=("frame",)):
     return out
 
 
-def find(a, role, out, limit=4000, showing=True):
-    """Everything of `role` under `a` (only shown ones if `showing`), depth first."""
+def find(a, role, out, limit=4000, showing=True, crowd=None):
+    """Everything of `role` under `a` (only shown ones if `showing`), depth
+    first; not inside anything with more than `crowd` children (a file
+    view of thousands, which would use up `limit` first)."""
     stack = [a]
     while stack and limit > 0:
         limit -= 1
@@ -62,6 +65,8 @@ def find(a, role, out, limit=4000, showing=True):
             if x.get_role_name() == role and (not showing or x.get_state_set().contains(Atspi.StateType.SHOWING)):
                 out.append(x)
             n = x.get_child_count()
+            if crowd is not None and n > crowd:
+                continue
             stack.extend(c for c in (x.get_child_at_index(k) for k in range(n - 1, -1, -1)) if c)
         except GLib.Error:
             pass
@@ -147,7 +152,7 @@ def main():
         if what == "where-tab":
             sys.exit(1)
     elif what in ("buttons", "labels"):
-        for d in windows(app, ("dialog",)):
+        for d in windows(app, ("dialog", "alert")):
             roles = ("button", "push button") if what == "buttons" else ("label",)
             for role in roles:
                 for x in find(d, role, []):
@@ -160,7 +165,7 @@ def main():
     elif what == "window-labels":
         # The labels shown in the main windows (status bar, side pane, …).
         for w in windows(app):
-            for x in find(w, "label", []):
+            for x in find(w, "label", [], crowd=500):
                 if x.get_name():
                     print(x.get_name())
     elif what == "press-in":
@@ -170,7 +175,7 @@ def main():
         for w in windows(app):
             if sys.argv[2] not in ("*", w.get_name()):
                 continue
-            for role in ("button", "push button", "toggle button"):
+            for role in ("button", "push button", "toggle button", "check box"):
                 for b in find(w, role, []):
                     if (b.get_name() or "").startswith(sys.argv[3]) or (b.get_description() or "").startswith(sys.argv[3]):
                         b.get_action_iface().do_action(0)

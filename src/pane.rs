@@ -42,6 +42,16 @@ pub const COL_MODE: u32 = 18;
 pub const COL_ALLOC: u32 = 19;
 pub const COL_TRASHED: u32 = 20;
 
+/// The most rows added one at a time to an icon or compact view that
+/// shows some (see Pane::add_rows).
+const ICONS_ATTACHED_MOST: usize = 500;
+
+/// Past this many items an icon or compact view shows them as a list for
+/// the while (see Pane::check_auto_list): GtkIconView lays out every item
+/// after each change, seconds at 100,000. Back below the second.
+const AUTO_LIST_ABOVE: usize = 20_000;
+const AUTO_LIST_UNTIL_BELOW: usize = 10_000;
+
 const ATTRS: &str = "standard::name,standard::display-name,standard::type,standard::icon,\
 standard::size,standard::content-type,standard::is-hidden,standard::is-backup,\
 standard::is-symlink,standard::symlink-target,time::modified,access::can-read,\
@@ -311,7 +321,7 @@ pub fn targets() -> Vec<gtk::TargetEntry> {
 /// What can be dropped on folders: files, and files dragged out of an
 /// archive manager (see xds), in that order of preference.
 pub fn drop_targets() -> Vec<gtk::TargetEntry> {
-    targets().into_iter().chain(crate::xds::target_entry()).collect()
+    targets().into_iter().chain(crate::xds::target_entry()).chain(crate::arkdnd::target_entries()).collect()
 }
 
 pub fn dnd_actions() -> gdk::DragAction {
@@ -616,6 +626,15 @@ pub struct Pane {
     /// it gets the cursor too; tries.
     pending_scroll: RefCell<Option<(String, bool, f32, bool)>>,
     scroll_tries: Cell<u32>,
+    /// Shown as a list for the many items, and the view to go back to
+    /// (see check_auto_list).
+    auto_list: Cell<Option<ViewMode>>,
+    /// The folder or search (gen) where the icons were chosen again while
+    /// it was shown as a list: not switched again there.
+    auto_list_declined: Cell<u64>,
+    /// What the icon view gets back once it has laid its items out again
+    /// after being detached (see detached).
+    icons_place: RefCell<Option<IconsPlace>>,
     /// A selection change waits to be passed on (see emit).
     selection_pending: Cell<bool>,
     /// The open folder's display name, by its URI: asking for it is a
@@ -911,6 +930,9 @@ impl Pane {
             pending_rename: RefCell::new(None),
             pending_scroll: RefCell::new(None),
             scroll_tries: Cell::new(0),
+            auto_list: Cell::new(None),
+            auto_list_declined: Cell::new(0),
+            icons_place: RefCell::new(None),
             editing: Rc::new(RefCell::new(None)),
             free_space: RefCell::new(None),
             loading: Cell::new(false),
@@ -919,7 +941,7 @@ impl Pane {
             typeahead_gen: Cell::new(0),
             typeahead_wheel: Cell::new(0.0),
             typeahead_entry,
-            overlay: overlay.clone(),
+            overlay,
             rename_editor: RefCell::new(None),
             rename_tries: Cell::new(0),
             info,
@@ -953,6 +975,16 @@ impl Pane {
         });
         *pane.me.borrow_mut() = Rc::downgrade(&pane);
         pane.setup_signals();
+        {
+            // After GtkIconView's own handler, which lays the items out,
+            // and before they're painted.
+            let w = Rc::downgrade(&pane);
+            pane.icon_view.connect_size_allocate(move |_, _| {
+                if let Some(p) = w.upgrade() {
+                    p.restore_icons_place();
+                }
+            });
+        }
         pane.apply_sort(&s.sort_by, s.sort_desc);
         pane.set_mode(pane.mode.get());
         pane.apply_click_policy();
@@ -1335,7 +1367,7 @@ impl Pane {
         let many = self.index.borrow().len() > 1000;
         self.index.borrow_mut().clear();
         self.detach_model();
-        self.store.clear();
+        empty_from_end(&self.store);
         self.attach_model();
         if many {
             util::release_memory_soon();
@@ -1369,6 +1401,7 @@ impl Pane {
         }
         self.query_editor.widget.hide();
         self.clear_rows();
+        self.leave_auto_list();
         self.loading.set(true);
         *self.free_space.borrow_mut() = None;
         let file = self.current();
@@ -1873,6 +1906,7 @@ impl Pane {
             }
             _ => self.detached(|| self.remove_rows(&rows)),
         }
+        self.check_auto_list();
         self.emit(Event::Selection);
     }
 
@@ -1915,7 +1949,11 @@ impl Pane {
     /// view, which shows them at once, and a few compared with the rows
     /// there are: detaching costs time for all rows (sorting them again,
     /// selecting the selected again), each row added attached only its own
-    /// share.
+    /// share. In the icon and compact views that share grows with the rows
+    /// there (GtkIconView walks all its items for each), so no more than
+    /// ICONS_ATTACHED_MOST are added that way: a search at 40,000 results
+    /// stood still for 14 s a batch. Except while a name is edited there:
+    /// the editor is over its item.
     fn add_infos(self: &Rc<Self>, parent: &gio::File, infos: Vec<gio::FileInfo>, counts: bool) {
         self.add_rows(infos.into_iter().map(|i| (parent.clone(), i)).collect(), counts);
     }
@@ -1923,7 +1961,9 @@ impl Pane {
     /// add_infos for items of any folders: (folder, item) pairs.
     fn add_rows(self: &Rc<Self>, rows: Vec<(gio::File, gio::FileInfo)>, counts: bool) {
         let there = self.store.iter_n_children(None).max(0) as usize;
-        if rows.len() <= 20 || there == 0 || rows.len() * 4 <= there {
+        let icons = !matches!(self.mode.get(), ViewMode::List | ViewMode::Columns);
+        let too_many = icons && rows.len() > ICONS_ATTACHED_MOST && self.editing.borrow().is_none();
+        if rows.len() <= 20 || there == 0 || (rows.len() * 4 <= there && !too_many) {
             for (parent, info) in &rows {
                 self.add_info(parent, info, false);
             }
@@ -1942,6 +1982,7 @@ impl Pane {
                 }
             });
         }
+        self.check_auto_list();
         if counts {
             let dirs: Vec<(String, std::path::PathBuf)> = rows
                 .iter()
@@ -1959,9 +2000,12 @@ impl Pane {
     /// model: attached, each row added or removed costs them time in
     /// proportion to all the rows there are.
     fn detached(&self, f: impl FnOnce()) {
-        // Detaching resets scrolling and selection. Keep the selection, and
-        // the first row in view that stays there (as GTK does when rows
-        // change one at a time), or the top.
+        // Detaching resets scrolling, selection and cursor. Keep the
+        // selection; in the list the first row in view that stays there
+        // (as GTK does when rows change one at a time), or the top; in the
+        // icon and compact views the cursor and the place to the pixel,
+        // which can only be set once they're laid out again (see
+        // restore_icons_place).
         let sel = self.selected_uris();
         let in_view = |range: Option<(gtk::TreePath, gtk::TreePath)>| -> Vec<String> {
             let mut out = vec![];
@@ -1977,13 +2021,20 @@ impl Pane {
             out
         };
         let at_top = |a: Option<gtk::Adjustment>| a.is_none_or(|a| a.value() <= a.lower());
-        let icons_top = if at_top(self.icon_view.vadjustment()) { vec![] } else { in_view(self.icon_view.visible_range()) };
+        let icons = !matches!(self.mode.get(), ViewMode::List | ViewMode::Columns);
+        if icons {
+            self.keep_icons_place();
+        }
         let list_top = if at_top(self.tree_view.vadjustment()) { vec![] } else { in_view(self.tree_view.visible_range()) };
         self.detach_model();
         f();
         self.attach_model();
         if !sel.is_empty() {
-            self.select_uris(&sel);
+            if icons {
+                self.reselect_icons(&sel);
+            } else {
+                self.select_uris(&sel);
+            }
         }
         let path_of = |uris: &[String]| {
             let index = self.index.borrow();
@@ -1992,11 +2043,99 @@ impl Pane {
                 .find_map(|it| self.filter.convert_child_iter_to_iter(it))
                 .and_then(|it| self.filter.path(&it))
         };
-        if let Some(p) = path_of(&icons_top) {
-            self.scroll_icon_view(&p, true, 0.0, false);
-        }
         if let Some(p) = path_of(&list_top) {
             util::scroll_tree_to(&self.tree_view, &p, true, 0.0, 0.0);
+        }
+    }
+
+    /// Notes the icon view's cursor and place before it's detached. Not
+    /// again before they were restored: until then it isn't laid out.
+    fn keep_icons_place(&self) {
+        let gen = self.gen.get();
+        if self.icons_place.borrow().as_ref().is_some_and(|k| k.gen == gen) {
+            return;
+        }
+        let iv = &self.icon_view;
+        let uri_at = |p: &gtk::TreePath| self.filter.iter(p).map(|it| self.filter.gv::<String>(&it, COL_URI as i32));
+        let at_start = |a: Option<gtk::Adjustment>| a.is_none_or(|a| a.value() <= a.lower());
+        let at_start = at_start(iv.hadjustment()) && at_start(iv.vadjustment());
+        let mut items = vec![];
+        if !at_start {
+            if let Some((mut p, last)) = iv.visible_range() {
+                while let (Some(uri), Some(r)) = (uri_at(&p), item_rect(iv, &p)) {
+                    items.push((uri, r.x(), r.y()));
+                    if p == last || items.len() >= 200 {
+                        break;
+                    }
+                    p.next();
+                }
+            }
+        }
+        let cursor = iv.cursor().and_then(|(p, _)| uri_at(&p));
+        self.icons_place.replace(Some(IconsPlace { gen, cursor, at_start, items }));
+    }
+
+    /// Gives the icon view back what keep_icons_place noted, once it's laid
+    /// out. A scroll asked for meanwhile (to pasted items, say) goes first.
+    fn restore_icons_place(&self) {
+        let iv = &self.icon_view;
+        if self.icons_place.borrow().is_none() || iv.model().is_none() {
+            return;
+        }
+        let laid_out = self.filter.iter_n_children(None) == 0 || item_rect(iv, &gtk::TreePath::from_indicesv(&[0])).is_some();
+        if !laid_out {
+            return;
+        }
+        let Some(kept) = self.icons_place.take().filter(|k| k.gen == self.gen.get()) else { return };
+        let asked = self.pending_scroll.borrow().as_ref().map(|(_, _, _, cursor)| *cursor);
+        let path = |uri: &String| {
+            let it = self.index.borrow().get(uri).cloned()?;
+            self.filter.convert_child_iter_to_iter(&it).and_then(|it| self.filter.path(&it))
+        };
+        if asked != Some(true) {
+            // (It scrolls to the cursor: the place comes after.)
+            if let Some(p) = kept.cursor.as_ref().and_then(path) {
+                iv.set_cursor(&p, None::<&gtk::CellRenderer>, false);
+            }
+        }
+        if asked.is_some() {
+            return;
+        }
+        let (h, v) = (iv.hadjustment(), iv.vadjustment());
+        if kept.at_start {
+            for a in [h, v].into_iter().flatten() {
+                a.set_value(a.lower());
+            }
+            return;
+        }
+        let there = kept.items.iter().find_map(|(uri, x, y)| Some((item_rect(iv, &path(uri)?)?, *x, *y)));
+        if let Some((now, x, y)) = there {
+            for (a, by) in [(h, now.x() - x), (v, now.y() - y)] {
+                if let Some(a) = a {
+                    a.set_value(a.value() + by as f64);
+                }
+            }
+        }
+    }
+
+    /// Selects these items again in the icon view, without scrolling to
+    /// them or moving the cursor as select_uris does.
+    fn reselect_icons(&self, uris: &[String]) {
+        let paths: Vec<gtk::TreePath> = {
+            let index = self.index.borrow();
+            uris.iter()
+                .filter_map(|u| index.get(u))
+                .filter_map(|it| self.filter.convert_child_iter_to_iter(it))
+                .filter_map(|it| self.filter.path(&it))
+                .collect()
+        };
+        let mut indices: Vec<i32> = paths.iter().filter_map(|p| p.indices().first().copied()).collect();
+        indices.sort_unstable();
+        if !crate::iconview::IconView::set_selection(&self.icon_view, &indices) {
+            self.icon_view.unselect_all();
+            for p in &paths {
+                self.icon_view.select_path(p);
+            }
         }
     }
 
@@ -2067,8 +2206,12 @@ impl Pane {
             Some(it) if is_dir => (self.store.gv::<u64>(it, COL_SIZE as i32), self.store.gv::<String>(it, COL_SIZE_TEXT as i32)),
             _ => (size_val, size_text),
         };
-        // The URI first: a row that's there has it already.
-        let values: [(u32, &dyn ToValue); 14] = [
+        // The URI first: a row that's there has it already. The chosen
+        // details and the time trashed with the rest: each row changed on
+        // its own makes GtkIconView measure all its items again (see
+        // below), and a second change for each of thousands of rows added
+        // to a big folder froze the window for half a minute.
+        let mut values: Vec<(u32, &dyn ToValue)> = vec![
             (COL_URI, &uri),
             (COL_ICON, &icon),
             (COL_NAME, &display),
@@ -2084,6 +2227,19 @@ impl Pane {
             (COL_KEY, &key),
             (COL_ORIG, &orig),
         ];
+        if let Some(e) = &extra {
+            values.extend([
+                (COL_ATIME, &e.atime as &dyn ToValue),
+                (COL_BTIME, &e.btime),
+                (COL_OWNER, &e.owner),
+                (COL_GROUP, &e.group),
+                (COL_MODE, &e.mode),
+                (COL_ALLOC, &e.alloc),
+            ]);
+        }
+        if self.in_trash.get() {
+            values.push((COL_TRASHED, &trashed));
+        }
         match existing {
             Some(it) => {
                 // GtkIconView measures all its items again on any row
@@ -2109,11 +2265,9 @@ impl Pane {
                     return;
                 }
                 self.store.set(&it, &values[1..]);
-                self.set_extra(&it, extra.as_ref(), trashed);
             }
             None => {
                 let it = self.store.insert_with_values(None, &values);
-                self.set_extra(&it, extra.as_ref(), trashed);
                 self.index.borrow_mut().insert(uri.clone(), it);
             }
         }
@@ -2270,7 +2424,11 @@ impl Pane {
                 }
                 p.icon_view.scroll_to_path(&path, center, align, 0.0);
             } else if p.scroll_tries.get() < 100 {
-                p.scroll_tries.set(p.scroll_tries.get() + 1);
+                // A tab not shown isn't laid out (see iconview's
+                // size_allocate): it waits without using up its tries.
+                if p.icon_view.is_mapped() {
+                    p.scroll_tries.set(p.scroll_tries.get() + 1);
+                }
                 p.retry_scroll();
             } else {
                 *p.pending_scroll.borrow_mut() = None;
@@ -2738,19 +2896,6 @@ impl Pane {
         self.in_trash.set(self.is_trash());
     }
 
-    /// The chosen details' values for a row, if they were read.
-    fn set_extra(&self, it: &gtk::TreeIter, extra: Option<&Extra>, trashed: i64) {
-        if let Some(e) = extra {
-            self.store.set(
-                it,
-                &[(COL_ATIME, &e.atime), (COL_BTIME, &e.btime), (COL_OWNER, &e.owner), (COL_GROUP, &e.group), (COL_MODE, &e.mode), (COL_ALLOC, &e.alloc)],
-            );
-        }
-        if self.in_trash.get() {
-            self.store.set(it, &[(COL_TRASHED, &trashed)]);
-        }
-    }
-
     /// Reads the folder again if a detail now chosen (a column, a caption,
     /// the sort order) needs something it wasn't read with.
     pub fn reload_if_details_missing(self: &Rc<Self>) {
@@ -3106,6 +3251,58 @@ impl Pane {
     }
 
     // --------------------------------------------------------------- view options
+
+    /// Many items in an icon or compact view are shown as a list instead,
+    /// until there are few again or the user picks the icons (see
+    /// user_chose_mode); the view isn't remembered for the folder.
+    fn check_auto_list(&self) {
+        let n = self.filter.iter_n_children(None).max(0) as usize;
+        match self.auto_list.get() {
+            None => {
+                let mode = self.mode.get();
+                // Not while a name is edited (switching closes the editor):
+                // the next change comes back here.
+                if matches!(mode, ViewMode::Icon | ViewMode::Compact)
+                    && n > AUTO_LIST_ABOVE
+                    && self.auto_list_declined.get() != self.gen.get()
+                    && self.editing.borrow().is_none()
+                {
+                    self.auto_list.set(Some(mode));
+                    // Its place in the icons, kept for a batch being added
+                    // (see detached), is of no use any more.
+                    self.icons_place.replace(None);
+                    self.set_mode(ViewMode::List);
+                    self.emit(Event::Location);
+                }
+            }
+            Some(back) if n < AUTO_LIST_UNTIL_BELOW && self.editing.borrow().is_none() => {
+                self.auto_list.set(None);
+                self.set_mode(back);
+                self.emit(Event::Location);
+            }
+            Some(_) => {}
+        }
+    }
+
+    /// Before another folder or search, with its rows gone: the view the
+    /// list stood in for.
+    fn leave_auto_list(&self) {
+        if let Some(back) = self.auto_list.take() {
+            self.set_mode(back);
+        }
+    }
+
+    /// A view picked by the user: no longer one shown for the many items;
+    /// the icons picked while there are many stay.
+    pub fn user_chose_mode(&self, mode: ViewMode) {
+        if self.auto_list.take().is_some() && matches!(mode, ViewMode::Icon | ViewMode::Compact) {
+            self.auto_list_declined.set(self.gen.get());
+        }
+        if matches!(mode, ViewMode::Icon | ViewMode::Compact) && self.filter.iter_n_children(None).max(0) as usize > AUTO_LIST_ABOVE {
+            self.auto_list_declined.set(self.gen.get());
+        }
+        self.set_mode(mode);
+    }
 
     pub fn set_mode(&self, mode: ViewMode) {
         self.close_rename_editor(false);
@@ -3538,6 +3735,7 @@ impl Pane {
         }
         self.show_hidden.set(show);
         self.refilter();
+        self.check_auto_list();
         self.emit(Event::Selection);
     }
 
@@ -3581,7 +3779,11 @@ impl Pane {
         // Moving through the columns stays in the columns view (as in
         // Finder), whatever the folders' own views are.
         let in_columns = self.keep_columns.get() && self.mode.get() == ViewMode::Columns;
-        if mode != self.mode.get() && !in_columns {
+        if self.auto_list.get().is_some() && matches!(mode, ViewMode::Icon | ViewMode::Compact) {
+            // Still too many for icons: those are what it goes back to.
+            self.auto_list.set(Some(mode));
+        } else if mode != self.mode.get() && !in_columns {
+            self.auto_list.set(None);
             self.set_mode(mode);
         }
         let (by, desc) = fv.sort.unwrap_or((s.sort_by, s.sort_desc));
@@ -3597,7 +3799,10 @@ impl Pane {
         folders::forget(&self.current().uri());
         let s = config::get();
         let mode = ViewMode::from_str(&s.default_view);
-        if mode != self.mode.get() {
+        if self.auto_list.get().is_some() && matches!(mode, ViewMode::Icon | ViewMode::Compact) {
+            self.auto_list.set(Some(mode));
+        } else if mode != self.mode.get() {
+            self.auto_list.set(None);
             self.set_mode(mode);
         }
         self.apply_sort(&s.sort_by, s.sort_desc);
@@ -3671,6 +3876,7 @@ impl Pane {
         self.query_editor.set_query(q, &self.current());
         self.query_editor.widget.show();
         self.clear_rows();
+        self.leave_auto_list();
         self.loading.set(true);
         *self.free_space.borrow_mut() = None;
         self.apply_column_choice();
@@ -4108,8 +4314,11 @@ impl Pane {
             // TRANSLATORS: after the number of items in the status bar.
             .map(|f| fill(&tr(", Free space: {size}"), &[("size", &util::format_size(f))]))
             .unwrap_or_default();
+        // TRANSLATORS: after the number of items, when an icon or compact
+        // view shows a great many of them as a list for the while.
+        let listed = if self.auto_list.get().is_some() { tr(" — shown as a list: too many for the icon view") } else { String::new() };
         if self.loading.get() && sel.is_empty() {
-            return fill(&trn("Loading… {n} item", "Loading… {n} items", visible as u64), &[("n", &visible)]);
+            return fill(&trn("Loading… {n} item", "Loading… {n} items", visible as u64), &[("n", &visible)]) + &listed;
         }
         match sel.len() {
             0 => {
@@ -4117,7 +4326,7 @@ impl Pane {
                 if !self.show_hidden.get() && hidden > 0 && config::with(|s| s.status_hidden) {
                     s.push_str(&fill(&tr(" ({n} hidden)"), &[("n", &hidden)]));
                 }
-                s + &free
+                s + &listed + &free
             }
             1 => {
                 let r = &sel[0];
@@ -4190,6 +4399,19 @@ impl Pane {
 
 
 
+/// Removes every row of `store`, the last first. gtk_list_store_clear
+/// removes the first row each time, and a filter model on the store then
+/// moves the offsets of all the rows after it (views attached or not):
+/// leaving a folder of 20,000 items took 3 s, of 40,000 items 20 s.
+fn empty_from_end(store: &gtk::ListStore) {
+    // Until it's empty, whatever a handler of row-deleted might add.
+    loop {
+        let n = store.iter_n_children(None);
+        let Some(last) = (n > 0).then(|| store.iter_nth_child(None, n - 1)).flatten() else { break };
+        store.remove(&last);
+    }
+}
+
 /// A filter model on `child`. Not gtk::TreeModelFilter::new: in gtk-rs 0.18
 /// it takes a reference on top of the one gtk_tree_model_filter_new hands
 /// over (as for a floating widget, which a model isn't), so the filter,
@@ -4205,11 +4427,24 @@ fn new_filter(child: &impl IsA<gtk::TreeModel>) -> gtk::TreeModelFilter {
 /// added, say). Without a cell it only reads the item's own area, which
 /// until then is -1 wide (plus the padding on both sides).
 fn cell_rect(iv: &gtk::IconView, path: &gtk::TreePath, cell: &impl IsA<gtk::CellRenderer>) -> Option<gdk::Rectangle> {
-    let item = iv.cell_rect(path, None::<&gtk::CellRenderer>)?;
-    if item.width() <= 2 * iv.item_padding() {
-        return None;
-    }
+    item_rect(iv, path)?;
     iv.cell_rect(path, Some(cell))
+}
+
+/// Where the item at `path` is in the widget, once it has been laid out.
+fn item_rect(iv: &gtk::IconView, path: &gtk::TreePath) -> Option<gdk::Rectangle> {
+    iv.cell_rect(path, None::<&gtk::CellRenderer>).filter(|r| r.width() > 2 * iv.item_padding())
+}
+
+/// See Pane::keep_icons_place.
+struct IconsPlace {
+    /// The folder or search it was in (Pane::gen).
+    gen: u64,
+    cursor: Option<String>,
+    /// Scrolled to the start: it stays there.
+    at_start: bool,
+    /// The items in view, and where each was in the widget.
+    items: Vec<(String, i32, i32)>,
 }
 
 /// The details read only when chosen (see Pane::wanted_attrs).
@@ -4577,8 +4812,10 @@ mod tests {
 
     #[test]
     fn rows_of_a_list_and_its_filter() {
-        // Models need no display; GTK just has to count as set up.
-        unsafe { gtk::set_initialized() };
+        crate::testutil::on_gtk(rows_of_a_list_and_its_filter_on_gtk);
+    }
+
+    fn rows_of_a_list_and_its_filter_on_gtk() {
         let store = gtk::ListStore::new(&[String::static_type()]);
         for n in ["a", ".b", "c", ".d", "e"] {
             store.insert_with_values(None, &[(0, &n)]);
@@ -4590,6 +4827,144 @@ mod tests {
         assert_eq!(names(filter.upcast_ref()), ["a", "c", "e"]);
         store.clear();
         assert!(filter.rows().is_empty());
+
+        // Many rows emptied under a filter.
+        let store = gtk::ListStore::new(&[String::static_type()]);
+        for i in 0..40_000 {
+            store.insert_with_values(None, &[(0, &format!("f{i}"))]);
+        }
+        let filter = new_filter(&store);
+        filter.set_visible_func(|m, it| !m.gv::<String>(it, 0).ends_with('7'));
+        assert_eq!(filter.rows().len(), 36_000);
+        let started = std::time::Instant::now();
+        empty_from_end(&store);
+        // gtk_list_store_clear took about 20 s here (quadratic); this, a
+        // few milliseconds.
+        assert!(started.elapsed() < std::time::Duration::from_secs(3), "took {:?}", started.elapsed());
+        assert_eq!(store.iter_n_children(None), 0);
+        assert!(filter.rows().is_empty());
+        // Nothing to remove: nothing happens.
+        empty_from_end(&store);
+        // The filter still filters the rows that come next.
+        for n in ["a", "b7", "c"] {
+            store.insert_with_values(None, &[(0, &n)]);
+        }
+        assert_eq!(names(filter.upcast_ref()), ["a", "c"]);
+    }
+
+    #[test]
+    fn folder_rows_sort_by_every_column() {
+        crate::testutil::on_gtk(|| {
+            let folders_first = Rc::new(Cell::new(true));
+            let store = build::new_store(&folders_first);
+            // name, folder, size, mtime, atime, btime, owner, group, mode,
+            // MIME type, type, size on disk, trashed, original location, URI
+            type R = (&'static str, bool, u64, i64, i64, i64, &'static str, &'static str, u32, &'static str, &'static str, u64, i64, &'static str, &'static str);
+            let rows: [R; 5] = [
+                ("zeta", true, 0, 250, 40, 1, "root", "root", 0o40755, "inode/directory", "folder", 4096, 4, "/q", "file:///b/zeta"),
+                ("alpha.txt", false, 2000, 100, 30, 15, "bob", "users", 0o100644, "text/plain", "text", 8192, 3, "/z", "file:///b/alpha.txt"),
+                ("beta.PNG", false, 10, 200, 20, 25, "alice", "wheel", 0o100600, "image/png", "image", 4096, 1, "/m", "file:///a/beta.PNG"),
+                // As beta.PNG in all but its name: the name decides.
+                ("aardvark.png", false, 10, 200, 20, 25, "alice", "wheel", 0o100600, "image/png", "image", 4096, 1, "/m", "file:///a/aardvark.png"),
+                ("gamma", false, 500, 300, 10, 5, "Carl", "adm", 0o100755, "application/x-executable", "binary", 12288, 2, "/A", "file:///c/gamma"),
+            ];
+            for (name, dir, size, mtime, atime, btime, owner, group, mode, ctype, kind, alloc, trashed, orig, uri) in rows {
+                store.insert_with_values(
+                    None,
+                    &[
+                        (COL_NAME, &name),
+                        (COL_IS_DIR, &dir),
+                        (COL_SIZE, &size),
+                        (COL_SIZE_TEXT, &format!("{size} B")),
+                        (COL_MTIME, &mtime),
+                        (COL_MTIME_TEXT, &format!("at {mtime}")),
+                        (COL_ATIME, &atime),
+                        (COL_BTIME, &btime),
+                        (COL_OWNER, &owner),
+                        (COL_GROUP, &group),
+                        (COL_MODE, &mode),
+                        (COL_CTYPE, &ctype),
+                        (COL_TYPE, &kind),
+                        (COL_ALLOC, &alloc),
+                        (COL_TRASHED, &trashed),
+                        (COL_ORIG, &orig),
+                        (COL_URI, &uri),
+                        (COL_KEY, &collate_key(name)),
+                    ],
+                );
+            }
+            let m: gtk::TreeModel = store.clone().upcast();
+            let names = || m.rows().iter().map(|it| m.gv::<String>(it, COL_NAME as i32)).collect::<Vec<_>>();
+            let sort = |id: &str, order: gtk::SortType| {
+                // (Sorting again by the same column and order does nothing.)
+                store.set_unsorted();
+                store.set_sort_column_id(gtk::SortColumn::Index(crate::details::sort_id(id)), order);
+            };
+            // The files in the order each column sorts them, smallest
+            // first: the folder comes first, ascending or descending.
+            let (a, al, b, g) = ("aardvark.png", "alpha.txt", "beta.PNG", "gamma");
+            let expected = [
+                ("name", [a, al, b, g]),
+                ("size", [a, b, g, al]),
+                ("type", [g, a, b, al]),
+                ("mtime", [al, a, b, g]),
+                ("atime", [g, a, b, al]),
+                ("btime", [g, al, a, b]),
+                // Without regard to case: "Carl" after "bob".
+                ("owner", [a, b, al, g]),
+                ("group", [g, al, a, b]),
+                ("permissions", [a, b, al, g]),
+                ("octal", [a, b, al, g]),
+                ("mime", [g, a, b, al]),
+                // "" before "png" (or "PNG") before "txt".
+                ("extension", [g, a, b, al]),
+                // By folder: file:///a, /b, /c.
+                ("location", [a, b, al, g]),
+                ("disk", [a, b, al, g]),
+                ("trashed", [a, b, g, al]),
+                ("orig", [g, a, b, al]),
+            ];
+            assert_eq!(expected.len() as u32, crate::details::sort_count(), "a column without a check");
+            for (id, files) in expected {
+                sort(id, gtk::SortType::Ascending);
+                let mut want = vec!["zeta"];
+                want.extend(files);
+                assert_eq!(names(), want, "by {id}");
+                sort(id, gtk::SortType::Descending);
+                let mut want = vec!["zeta"];
+                want.extend(files.iter().rev());
+                assert_eq!(names(), want, "by {id}, descending");
+            }
+            // Folders among the files: by their value too.
+            folders_first.set(false);
+            sort("mtime", gtk::SortType::Ascending);
+            assert_eq!(names(), [al, a, b, "zeta", g]);
+
+            // What the columns show for beta.PNG and the folder.
+            let row = |name: &str| m.rows().into_iter().find(|it| m.gv::<String>(it, COL_NAME as i32) == name).unwrap();
+            let (file, folder) = (row(b), row("zeta"));
+            let text = |id: &str, it: &gtk::TreeIter| crate::details::text(id, &m, it);
+            assert_eq!(text("size", &file), "10 B");
+            assert_eq!(text("type", &file), "image");
+            assert_eq!(text("mtime", &file), "at 200");
+            assert_eq!(text("atime", &file), util::format_time(20));
+            assert_eq!(text("btime", &file), util::format_time(25));
+            assert_eq!(text("trashed", &file), util::format_time(1));
+            assert_eq!(text("owner", &file), "alice");
+            assert_eq!(text("group", &file), "wheel");
+            assert_eq!(text("permissions", &file), "-rw-------");
+            assert_eq!(text("permissions", &folder), "drwxr-xr-x");
+            assert_eq!(text("octal", &file), "600");
+            assert_eq!(text("mime", &file), "image/png");
+            assert_eq!(text("extension", &file), "PNG");
+            assert_eq!(text("extension", &folder), "");
+            assert_eq!(text("location", &file), "/a");
+            assert_eq!(text("disk", &file), util::format_size(4096));
+            // A folder's size on disk isn't its items': not shown.
+            assert_eq!(text("disk", &folder), "");
+            assert_eq!(text("orig", &file), "/m");
+            assert_eq!(text("bogus", &file), "");
+        });
     }
 
     #[test]
@@ -4597,6 +4972,27 @@ mod tests {
         let mut names = vec!["file10.txt", "file2.txt", "file1.txt", "file20.txt", "v1.10", "v1.9"];
         names.sort_by_key(|n| collate_key(n));
         assert_eq!(names, ["file1.txt", "file2.txt", "file10.txt", "file20.txt", "v1.9", "v1.10"]);
+    }
+
+    #[test]
+    fn mouse_buttons_for_back_and_forward() {
+        let nav = |b: u32| match nav_of(b) {
+            Some(Nav::Back) => "back",
+            Some(Nav::Forward) => "forward",
+            None => "",
+        };
+        // The defaults: 8 back, 9 forward, others nothing.
+        crate::config::set_here(|s| (s.mouse_extra_buttons, s.mouse_back_button, s.mouse_forward_button) = (true, 8, 9));
+        assert_eq!([1, 2, 3, 8, 9, 10].map(nav), ["", "", "", "back", "forward", ""]);
+        // Swapped.
+        crate::config::set_here(|s| (s.mouse_back_button, s.mouse_forward_button) = (9, 8));
+        assert_eq!([8, 9].map(nav), ["forward", "back"]);
+        // Never the main three, whatever is set.
+        crate::config::set_here(|s| (s.mouse_back_button, s.mouse_forward_button) = (1, 3));
+        assert_eq!([1, 2, 3].map(nav), ["", "", ""]);
+        // Turned off.
+        crate::config::set_here(|s| (s.mouse_extra_buttons, s.mouse_back_button, s.mouse_forward_button) = (false, 8, 9));
+        assert_eq!([8, 9].map(nav), ["", ""]);
     }
 
     #[test]

@@ -85,7 +85,7 @@ impl Hasher {
     /// In lower-case hex, as sha256sum, b2sum and the like print it.
     fn finish(self) -> String {
         match self {
-            Hasher::Glib(c) => c.string().map(|s| s.to_string()).unwrap_or_default(),
+            Hasher::Glib(c) => c.string().unwrap_or_default(),
             Hasher::Crc32(h) => format!("{:08x}", h.finalize()),
             Hasher::Blake2b(h) => blake2::Digest::finalize(*h).iter().map(|b| format!("{b:02x}")).collect(),
         }
@@ -162,6 +162,16 @@ pub fn offered(order: &[String], hidden: &[String]) -> Vec<Algo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_and_ids() {
+        let names: Vec<&str> = ALL.iter().map(|a| a.name()).collect();
+        assert_eq!(names, ["CRC32", "MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512", "BLAKE2b"]);
+        for a in ALL {
+            assert_eq!(Algo::from_id(a.id()), Some(a));
+        }
+        assert_eq!(Algo::from_id("sha3"), None);
+    }
 
     #[test]
     fn known_checksums() {

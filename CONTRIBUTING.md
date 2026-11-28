@@ -23,13 +23,14 @@ tools/gui-tests/undo.sh wayland                       # one of them
 tools/bench/compare.sh                                # speed and memory against Caja and Nemo
 tools/bench/speed.sh OLD-BINARY target/release/voyager  # opening folders, two builds compared
 tools/check-placeholders.py                           # every {place} in a translatable text filled, in the code and the .po files
+shellcheck tools/*.sh tools/*/*.sh                    # the scripts (tools/.shellcheckrc has its settings)
 tools/soak.py --backend x11 --minutes 7 --language de  # a soak run with Voyager in German
 tools/screenshots/take.sh                             # the README's screenshots again (light and dark)
 ```
 
-`tools/soak.py` runs Voyager in a bubblewrap sandbox (the system read-only, `/home` and `/mnt` hidden, its own D-Bus session, a headless X server, and for Wayland Weston inside it) and drives it through its D-Bus actions, keyboard and mouse input (clicks, drags, the wheel, keys, typeahead, inline renames, search; xdotool) and its dialogs through accessibility (AT-SPI), while files keep changing underneath. The sandbox has no applications, so opening a file never starts another program. It reports crashes (with backtraces, as Voyager runs under gdb), GLib/GTK warnings, slow or missing responses, and memory over time, in `target/soak/<run>/`. `--fatal-criticals` stops at the first critical warning for its backtrace; `--name` keeps runs of the same seed apart (`target/soak/<backend>-seed<N>-<name>`). Its once-a-minute status line includes the sandbox home's free space: GTK and GVfs warnings about writing files there mean the 1 GiB home has filled up. For test coverage, give it a binary built with `RUSTFLAGS="-C instrument-coverage"` (`--binary`) and `LLVM_PROFILE_FILE=/tmp/soak-run/voyager-%p-%m.profraw`: the profiles land in the run's folder. Needs `bubblewrap`, `xorg-server-xvfb`, `weston`, `gdb`, `xdotool`, `at-spi2-core` and `python-gobject`.
+`tools/soak.py` runs Voyager in a bubblewrap sandbox (the system read-only, `/home` and `/mnt` hidden, its own D-Bus session, a headless X server, and for Wayland Weston inside it) and drives it through its D-Bus actions, keyboard and mouse input (clicks, drags, the wheel, keys, typeahead, inline renames, search; xdotool) and its dialogs through accessibility (AT-SPI), while files keep changing underneath. The sandbox has no applications, so opening a file never starts another program. It reports crashes (with backtraces, as Voyager runs under gdb), GLib/GTK warnings, slow or missing responses, and memory over time, in `target/soak/<run>/`. It keeps at most 6 windows and about 8 tabs a window (tabs counted through accessibility; its status line and report show them): tabs open more ways than they close, and piling up they made memory look like it was leaking. `--fatal-criticals` stops at the first critical warning for its backtrace, `--fatal-warnings` at the first warning of any kind (GVfs's, gdk-pixbuf's…); `--name` keeps runs of the same seed apart (`target/soak/<backend>-seed<N>-<name>`). Its once-a-minute status line includes the sandbox home's free space: GTK and GVfs warnings about writing files there mean the 1 GiB home has filled up. For test coverage, give it a binary built with `RUSTFLAGS="-C instrument-coverage"` (`--binary`) and `LLVM_PROFILE_FILE=/tmp/soak-run/voyager-%p-%m.profraw`: the profiles land in the run's folder. Needs `bubblewrap`, `xorg-server-xvfb`, `weston`, `gdb`, `xdotool`, `at-spi2-core` and `python-gobject`.
 
-The GUI tests in `tools/gui-tests/` check features with real keyboard and mouse input and read the result back from the files, from Voyager's log, or through accessibility (window titles, tabs and dialogs, the same on X11 and Wayland). Each runs in a private D-Bus session with its own runtime folder, home and settings, in a headless X server with xmonad, or Weston's kiosk shell in it for Wayland, and fails on any GLib/GTK warning in Voyager's log. It prints a PASS or FAIL line per check; screenshots and logs are in `target/gui-tests/<test>-<backend>/`. `lib.sh` holds what they share (writing another test is a few lines of `gt_click`, `gt_key`, `gt_act` and `gt_check`), `fixtures.sh` makes what they need in `target/gui-fixtures/` (a `/usr/share` without applications, so nothing else is ever started; an xmonad build; for the benchmarks 20,000 files and sample files of 30 or so types). `tools/lockbar-test.sh` checks Lock Toolbar with real drags.
+The GUI tests in `tools/gui-tests/` check features with real keyboard and mouse input and read the result back from the files, from Voyager's log, or through accessibility (window titles, tabs and dialogs, the same on X11 and Wayland). Each runs in a private D-Bus session with its own runtime folder, home and settings, in a headless X server with xmonad, or Weston's kiosk shell in it for Wayland, and fails on any GLib/GTK warning in Voyager's log. It prints a PASS or FAIL line per check; screenshots and logs are in `target/gui-tests/<test>-<backend>/`. `lib.sh` holds what they share (writing another test is a few lines of `gt_click`, `gt_key`, `gt_act` and `gt_check`; `gt_go`, `gt_title`, `gt_conf` and `gt_prefs` go to a folder, read the window's title, change a setting and open Preferences), `fixtures.sh` makes what they need in `target/gui-fixtures/` (a `/usr/share` without applications, so nothing else is ever started; an xmonad build; for the benchmarks 20,000 files and sample files of 30 or so types). `tools/lockbar-test.sh` checks Lock Toolbar with real drags. `archive-drag.sh` and `xds-drag.sh` drag an item out of a stand-in archive manager (`fake-archiver.py`, as KDE's Ark or with XDS) in Weston's desktop shell; `xds-drag.sh`'s Wayland run needs XWayland (`xorg-xwayland`).
 
 | Test | What it checks |
 |---|---|
@@ -56,6 +57,12 @@ The GUI tests in `tools/gui-tests/` check features with real keyboard and mouse 
 | `props-tabs` | Properties tabs hidden and shown again in Preferences → Properties, and hidden with a right-click on the tab (X11); Basic can't be hidden |
 | `previews` | Thumbnails always (with a size limit) or never; folders' item counts always or never |
 | `connect` | Connect to Server: the fields for each type, the bookmark, a server that refuses; with `VOYAGER_TEST_SFTP=HOST` also a real SFTP mount and the path bar naming it, with `VOYAGER_TEST_SMB=USER@HOST/SHARE` the password dialog, cancelled |
+| `leave-big` | Leaving a folder of 20,000 files takes well under 2 s, in the list and the icon view (it took 6–7 s) |
+| `arrive-big` | 4,000 files arriving in a folder of 20,000 in the icon view, sorted by name and by owner: the window keeps answering (sorted by owner, it froze for over 25 s), and the selection stays; a rename begun before files arrive still works |
+| `hidden-tab` | Tabs not shown, their icon views on a folder of 8,000 files, don't hold the window up while its size changes (they were laid out again every time: 1.3 s here, over 30 s in soak runs); shown again, a tab has every item |
+| `auto-list` | More than 20,000 items in the icon view show as a list (with a note in the status bar), icons again below 10,000; not remembered for the folder; icons picked meanwhile stay; a search with many results too |
+| `version` | `voyager -v` and `--version` print the version and quit (no display needed, a folder given too, with Voyager running no window opened); `--help` lists them, in German too |
+| `thumb-network` | Thumbnails on a network place go with their files (renamed, in a renamed folder, moved to a local folder, deleted), over SFTP to an sshd of the test's own (needs sshd and GVfs's sftp backend; your `~/.ssh` isn't used); with `VOYAGER_TEST_MOUNT=DIR` the same in a folder it makes in a mounted share (e.g. one in fstab) and removes afterwards |
 
 `tools/screenshots/take.sh` takes the screenshots in `docs/screenshots/` again, for when Voyager's look changes: Voyager runs headless in a made-up home folder, as in the GUI tests, under Metacity for its title bars, in Adwaita with Papirus (light) and Adwaita-dark with Papirus-Dark (dark), and each window is cut out with its shadow on a transparent background. Besides what the GUI tests need, it needs `metacity`, the Papirus icon themes, the Cantarell font and the `en_US.UTF-8` locale.
 
@@ -70,6 +77,16 @@ Voyager's texts are translated with gettext. Each language is a file in `po/` (`
 - **In the code:** a text people see is written `tr("…")`, one with a number in it `trn("{n} file", "{n} files", n)`, a text in a table `n_("…")` (translated where it's shown); values go in named places filled by `fill()` (`fill(&tr("Copying “{name}”"), &[("name", &name)])`), so a translation can order the words its own way. A comment starting `TRANSLATORS:` right above it is shown to translators.
 - Keep each `{name}` and the `_` of a menu shortcut (`_File`) in a translation; `msgfmt --check` checks the places. The GUI tests always run in English.
 
+## The manual
+
+The manual (Help → Manual) is written in Markdown, in `docs/manual/en/` (English) and `docs/manual/de/` (German), one file a page, with the same file names in each; GitHub shows it as it is. `build.rs` (with `build/manual.rs`) turns it into HTML pages in `target/release/manual/`, with `docs/manual/style.css`, which the packages install in `/usr/share/voyager/manual/`.
+
+- **A change people will notice** (a new feature, a changed menu, a new setting) goes into the manual in the same commit, in English and German. The German pages name menus, settings and buttons as `po/de.po` translates them.
+- **Pages** come in the order `index.md` links to them. Link to another page as to its file, `[Views](views.md)`, or to a heading on it, `views.md#zoom` (GitHub's anchors: lower case, spaces as hyphens, no punctuation). The build warns about links to pages or headings that aren't there, and about links outside the manual (those should be web addresses).
+- **Pictures** are the README's screenshots (`docs/screenshots/`, in light and dark: see `window.md` for the `<picture>` to use) or the manual's own, in `docs/manual/images/`.
+- **The keyboard shortcuts' tables** in `shortcuts.md` are made from `src/keys.rs` (in German with the actions' names from `po/de.po`): a test fails when they differ, and `VOYAGER_WRITE_MANUAL=1 cargo test manual_lists` writes them again.
+- **A new language** goes into `docs/manual/<code>/`, with the same file names. Help → Manual opens the pages in Voyager's language when there are any, else the English ones. For its shortcut tables, add the language to the test in `src/keys.rs` (its markers, and its key names in `manual_table`).
+
 ## Code layout
 
 | File | What it does |
@@ -77,6 +94,7 @@ Voyager's texts are translated with gettext. Each language is a file in `po/` (`
 | `src/main.rs` | GtkApplication setup, command-line paths |
 | `src/i18n.rs` | Translations: `tr()`, `trn()`, `n_()`, `fill()`, the language chosen in Preferences |
 | `build.rs`, `po/` | The translations (`po/<language>.po`, template `po/voyager.pot`), built into catalogs; `tools/update-po.sh` refreshes them |
+| `build/manual.rs`, `docs/manual/` | The manual, from Markdown into HTML pages (see [The manual](#the-manual)) |
 | `src/window.rs` | Main window, toolbar, path bar, tabs, all commands |
 | `src/window/menus.rs` | The menu bar and the context menus |
 | `src/window/prefs.rs` | Preferences, and the editors for menus, places, bookmarks, shortcuts, thumbnailers and custom actions |
@@ -103,7 +121,7 @@ Voyager's texts are translated with gettext. Each language is a file in `po/` (`
 | `src/icons.rs` | Icon cache, background thumbnailer, thumbnail caches |
 | `src/imagesize.rs` | An image's width and height from its file header, so big pictures can wait their turn for thumbnails |
 | `src/thumbnailers.rs` | Custom thumbnailer commands, and the system's (`.thumbnailer` files) |
-| `src/config.rs` | Settings file, zoom levels |
+| `src/config.rs` | Settings file, zoom levels. A new setting is one line in `settings!` (name, type, default; the key is its name), plus its check in `checked()` if only some values are allowed |
 | `src/actions.rs` | Context menu entries (hiding, order), custom actions |
 | `src/folders.rs` | View and sorting remembered per folder |
 | `src/util.rs` | Formatting, naming, bookmarks, notifications, helpers |

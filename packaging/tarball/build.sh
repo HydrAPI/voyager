@@ -3,12 +3,13 @@
 # voyager-bin installs: target/tarball/voyager-<version>-<arch>.tar.gz with a
 # folder voyager-<version>-<arch>/ holding voyager (it runs from there too, with
 # its translations), voyager.desktop, voyager.svg, the AppStream metainfo
-# (io.github.HydrAPI.Voyager.metainfo.xml), locale/, LICENSE and
-# README.md. <version> is Cargo.toml's. Needs what building Voyager needs (see
+# (io.github.HydrAPI.Voyager.metainfo.xml), locale/, manual/, LICENSE and
+# README.md. <version> is Cargo.toml's, or the file VERSION's where there is
+# one (the build too, see build-version.sh). Needs what building Voyager needs (see
 # BUILDING.md).
 set -e
 cd "$(dirname "$0")/../.."
-version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+version=$(cat VERSION 2>/dev/null || sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
 arch=$(uname -m)
 cargo build --release --locked
 
@@ -33,6 +34,11 @@ if [ ! -d "$out/$name/locale" ]; then
     for f in target/release/build/voyager-*/out/languages.rs; do echo "$f:" >&2; cat "$f" >&2; done
     exit 1
 fi
+# The manual's pages build.rs made from docs/manual (Voyager finds them
+# next to it, as the translations).
+cp -r target/release/manual "$out/$name/manual"
+[ -f "$out/$name/manual/en/index.html" ] || { echo "build.sh: no manual in target/release/manual" >&2; exit 1; }
+chmod -R u=rwX,go=rX "$out/$name/manual"
 # The same archive for the same files: sorted, with plain owners and times.
 tar -C "$out" --sort=name --owner=0 --group=0 --numeric-owner \
     --mtime="@$(git log -1 --format=%ct 2>/dev/null || date +%s)" \

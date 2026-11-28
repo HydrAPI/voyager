@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Shared by the GUI tests and benchmarks (sourced, not run).
 #
 # A test calls gt_session first: outside a session it sets up a run folder
@@ -16,6 +17,7 @@
 #   GT_WARNINGS=allow   warnings in the log don't fail the test
 #   GT_WM=none   no window manager on X11 (the benchmarks)
 #   GT_WESTON_SHELL=desktop   Weston's desktop shell on Wayland (default: kiosk)
+#   GT_WESTON_ARGS  more options for Weston (e.g. --xwayland)
 #   GT_BENCH=1   a benchmark: its results are shown, nothing is checked
 # From outside: VOYAGER (the binary, default target/release/voyager).
 
@@ -23,6 +25,7 @@ GT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 GT_DIR=$GT_ROOT/tools/gui-tests
 GT_FIX=$GT_ROOT/target/gui-fixtures
 VOYAGER=${VOYAGER:-$GT_ROOT/target/release/voyager}
+GT_A11Y=${GT_A11Y:-}  # set by the test, before it sources this
 APP_ID=io.github.HydrAPI.Voyager
 APP_PATH=/io/github/HydrAPI/Voyager
 
@@ -64,6 +67,7 @@ gt_session() {
   if [ -n "$warn" ]; then
     if [ "$GT_WARNINGS" = allow ]; then echo "NOTE warnings in Voyager's log (allowed here):" >> "$OUT/result"
     else echo "FAIL warnings in Voyager's log:" >> "$OUT/result"; fi
+    # shellcheck disable=SC2001  # each line indented
     echo "$warn" | sed 's/^/       /' >> "$OUT/result"
   fi
   echo "== $GT_NAME on $BACKEND"
@@ -87,7 +91,8 @@ gt_display() {
     /usr/lib/at-spi2-registryd >/dev/null 2>&1 & GT_PIDS="$GT_PIDS $!"; sleep 0.5
   fi
   if [ "$BACKEND" = wayland ]; then
-    weston --backend=x11 --shell=${GT_WESTON_SHELL:-kiosk} --width="$w" --height="$h" --socket=wayland-gt --idle-time=0 > "$OUT/weston.log" 2>&1 &
+    # shellcheck disable=SC2086  # GT_WESTON_ARGS: options, split
+    weston --backend=x11 --shell="${GT_WESTON_SHELL:-kiosk}" ${GT_WESTON_ARGS:-} --width="$w" --height="$h" --socket=wayland-gt --idle-time=0 > "$OUT/weston.log" 2>&1 &
     GT_PIDS="$GT_PIDS $!"
     for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/wayland-gt" ] && break; sleep 0.1; done; sleep 0.5
     export WAYLAND_DISPLAY=wayland-gt GDK_BACKEND=wayland
@@ -118,10 +123,10 @@ gt_voyager() {
 # gt_quiet: waits until Voyager's main thread has used no CPU for 0.4 s (at most 20 s).
 gt_quiet() {
   local last t quiet=0 n=0
-  last=$(awk '{print $14+$15}' /proc/$VOYAGER_PID/task/$VOYAGER_PID/stat 2>/dev/null)
+  last=$(awk '{print $14+$15}' "/proc/$VOYAGER_PID/task/$VOYAGER_PID/stat" 2>/dev/null)
   while [ $quiet -lt 4 ] && [ $n -lt 200 ]; do
     sleep 0.1; n=$((n+1))
-    t=$(awk '{print $14+$15}' /proc/$VOYAGER_PID/task/$VOYAGER_PID/stat 2>/dev/null) || return
+    t=$(awk '{print $14+$15}' "/proc/$VOYAGER_PID/task/$VOYAGER_PID/stat" 2>/dev/null) || return
     if [ "$t" = "$last" ]; then quiet=$((quiet+1)); else quiet=0; fi; last=$t
   done
 }
@@ -139,6 +144,52 @@ gt_act() {
 gt_key() { xdotool key --delay 80 "$@"; sleep 0.4; gt_quiet; }
 gt_type() { xdotool type --delay 50 "$1"; sleep 0.3; }
 gt_click() { xdotool mousemove "$1" "$2" click "${3:-1}"; sleep 0.5; gt_quiet; }
+
+# gt_go PATH [SECONDS]: types PATH into the location bar (Ctrl+L), then
+# waits SECONDS (default 0.8) and for quiet.
+gt_go() { gt_key ctrl+l; gt_type "$1"; gt_key Return; sleep "${2:-0.8}"; gt_quiet; }
+
+# gt_title [SECONDS]: the first window's title (GT_A11Y=1), after SECONDS.
+# shellcheck disable=SC2120  # SECONDS is optional
+gt_title() { [ -z "$1" ] || sleep "$1"; gt_a11y windows | head -1; }
+
+# gt_conf KEY VALUE: sets KEY in voyager.conf's [General] group (with Voyager
+# closed: it writes the file when it quits), replacing the line it had.
+gt_conf() {
+  local f=$XDG_CONFIG_HOME/voyager/voyager.conf
+  mkdir -p "${f%/*}"; [ -f "$f" ] || : > "$f"
+  grep -qx '\[General\]' "$f" || printf '[General]\n' >> "$f"
+  # (Through the environment: awk -v would read backslashes in VALUE.)
+  GT_K=$1 GT_V=$2 awk '
+    /^\[/ { general = ($0 == "[General]") }
+    general && index($0, ENVIRON["GT_K"] "=") == 1 { next }
+    { print }
+    $0 == "[General]" { print ENVIRON["GT_K"] "=" ENVIRON["GT_V"] }
+  ' "$f" > "$f.new" && mv "$f.new" "$f"
+}
+
+# gt_prefs [PAGE]: opens Preferences, and selects page PAGE (counted from
+# 0, as listed: 1 is Behavior) if given. The call returns only once the
+# window closes, so it's started apart.
+# shellcheck disable=SC2120  # PAGE is optional
+gt_prefs() {
+  gdbus call --session --dest $APP_ID --object-path $APP_PATH/window/1 \
+    --method org.gtk.Actions.Activate preferences [] {} >/dev/null & sleep 2
+  [ -z "$1" ] || gt_prefs_page "$1"
+}
+
+# gt_prefs_page PAGE: clicks page PAGE in Preferences' list of pages.
+gt_prefs_page() {
+  local y=180; [ "$BACKEND" = wayland ] && y=194
+  gt_click 240 $((y + $1 * 39)); sleep 0.5
+}
+
+# gt_prefs_scroll: scrolls the page down to its end, with the pointer over
+# the labels on the left (a choice under it would change instead).
+gt_prefs_scroll() { xdotool mousemove 380 450; for _ in $(seq 10); do xdotool click 5; done; sleep 0.5; }
+
+# gt_thumbs: how many thumbnails the test home's cache has (failures not counted).
+gt_thumbs() { find "$HOME/.cache/thumbnails" -name '*.png' -not -path '*/fail/*' 2>/dev/null | wc -l; }
 
 # gt_shot NAME: a screenshot of the whole screen, NAME.png in the run folder.
 gt_shot() { import -window root "$OUT/$1.png" 2>/dev/null; }

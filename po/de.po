@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Voyager 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-19 18:52+0100\n"
+"POT-Creation-Date: 2026-11-28 17:57+0100\n"
 "PO-Revision-Date: 2026-11-12 21:59+0100\n"
 "Last-Translator: \n"
 "Language-Team: German\n"
@@ -17,7 +17,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Language-Name: Deutsch\n"
 
-#: src/actions.rs:12 src/i18n.rs:102 src/keys.rs:58
+#: src/actions.rs:12 src/i18n.rs:154 src/keys.rs:58
 msgid "Open"
 msgstr "Öffnen"
 
@@ -29,7 +29,7 @@ msgstr "In neuem Reiter öffnen"
 msgid "Open in New Window"
 msgstr "In neuem Fenster öffnen"
 
-#: src/actions.rs:15 src/props.rs:141 src/props.rs:793
+#: src/actions.rs:15 src/props.rs:226 src/props.rs:918
 msgid "Open With"
 msgstr "Öffnen mit"
 
@@ -37,11 +37,11 @@ msgstr "Öffnen mit"
 msgid "Open parent location (in search results)"
 msgstr "Übergeordneten Ort öffnen (in Suchergebnissen)"
 
-#: src/actions.rs:17 src/keys.rs:66 src/window.rs:463
+#: src/actions.rs:17 src/keys.rs:66 src/window.rs:482
 msgid "Cut"
 msgstr "Ausschneiden"
 
-#: src/actions.rs:18 src/keys.rs:67 src/window.rs:464
+#: src/actions.rs:18 src/keys.rs:67 src/window.rs:483
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -77,7 +77,7 @@ msgstr "Verschieben nach …"
 msgid "Move to Trash"
 msgstr "In den Papierkorb verschieben"
 
-#: src/actions.rs:27 src/window.rs:467
+#: src/actions.rs:27 src/window.rs:486
 msgid "Delete"
 msgstr "Löschen"
 
@@ -109,7 +109,7 @@ msgstr "Ordner anlegen"
 msgid "Create Document"
 msgstr "Dokument anlegen"
 
-#: src/actions.rs:39 src/keys.rs:68 src/window.rs:465
+#: src/actions.rs:39 src/keys.rs:68 src/window.rs:484
 msgid "Paste"
 msgstr "Einfügen"
 
@@ -161,7 +161,7 @@ msgstr "Ansicht › Zusätzliche Ansicht"
 msgid "View › Statusbar"
 msgstr "Ansicht › Statusleiste"
 
-#: src/actions.rs:52 src/window/prefs.rs:1592
+#: src/actions.rs:52 src/window/prefs.rs:1722
 msgid "Add Bookmark"
 msgstr "Lesezeichen hinzufügen"
 
@@ -169,7 +169,7 @@ msgstr "Lesezeichen hinzufügen"
 msgid "Empty Trash (in the Trash)"
 msgstr "Papierkorb leeren (im Papierkorb)"
 
-#: src/actions.rs:54 src/keys.rs:54 src/search.rs:431
+#: src/actions.rs:54 src/keys.rs:54 src/search.rs:438
 msgid "Reload"
 msgstr "Neu laden"
 
@@ -182,7 +182,7 @@ msgid "Audio"
 msgstr "Audio"
 
 #: src/actions.rs:216 src/backgrounds.rs:388 src/backgrounds.rs:431
-#: src/props.rs:1098
+#: src/props.rs:1223
 msgid "Images"
 msgstr "Bilder"
 
@@ -194,11 +194,20 @@ msgstr "Textdateien"
 msgid "Documents"
 msgstr "Dokumente"
 
-#: src/actions.rs:219
+#: src/actions.rs:219 src/window/prefs.rs:430
 msgid "Archives"
 msgstr "Archive"
 
-#: src/autorun.rs:194 src/window.rs:3540
+#: src/arkdnd.rs:99
+#, rust-format
+msgid "Ark didn’t answer: {error}"
+msgstr "Ark hat nicht geantwortet: {error}"
+
+#: src/arkdnd.rs:99
+msgid "Could not extract the files"
+msgstr "Die Dateien konnten nicht entpackt werden"
+
+#: src/autorun.rs:194 src/window.rs:3571
 #, rust-format
 msgid "Could not open “{name}”"
 msgstr "„{name}“ konnte nicht geöffnet werden"
@@ -299,25 +308,25 @@ msgstr "Wählen Sie, wie „{name}“ geöffnet werden soll und ob diese Aktion 
 msgid "_Always perform this action"
 msgstr "Diese Aktion _immer ausführen"
 
-#: src/autorun.rs:341 src/sidebar.rs:118 src/sidebar.rs:891 src/thispc.rs:418
+#: src/autorun.rs:341 src/sidebar.rs:118 src/sidebar.rs:889 src/thispc.rs:418
 msgid "_Eject"
 msgstr "Aus_werfen"
 
-#: src/autorun.rs:341 src/sidebar.rs:119 src/sidebar.rs:883 src/thispc.rs:407
+#: src/autorun.rs:341 src/sidebar.rs:119 src/sidebar.rs:881 src/thispc.rs:407
 msgid "_Unmount"
 msgstr "_Aushängen"
 
 #: src/autorun.rs:348 src/backgrounds.rs:379 src/backgrounds.rs:429
-#: src/connect.rs:114 src/connect.rs:220 src/format.rs:103 src/ops.rs:2322
-#: src/ops.rs:2386 src/props.rs:469 src/props.rs:567 src/props.rs:1094
-#: src/sidebar.rs:104 src/sidebar.rs:136 src/sidebar.rs:978 src/window.rs:2930
-#: src/window.rs:3150 src/window.rs:3278 src/window.rs:3436
-#: src/window/prefs.rs:1042 src/window/prefs.rs:1595 src/window/prefs.rs:1712
-#: src/window/prefs.rs:1788
+#: src/connect.rs:114 src/connect.rs:220 src/format.rs:103 src/ops.rs:2353
+#: src/ops.rs:2417 src/props.rs:595 src/props.rs:692 src/props.rs:1219
+#: src/sidebar.rs:104 src/sidebar.rs:136 src/sidebar.rs:976 src/window.rs:2972
+#: src/window.rs:3191 src/window.rs:3319 src/window.rs:3471
+#: src/window/prefs.rs:1115 src/window/prefs.rs:1725 src/window/prefs.rs:1842
+#: src/window/prefs.rs:1916
 msgid "_Cancel"
 msgstr "_Abbrechen"
 
-#: src/autorun.rs:349 src/search.rs:708
+#: src/autorun.rs:349 src/search.rs:734
 msgid "_OK"
 msgstr "_OK"
 
@@ -397,8 +406,8 @@ msgstr "{name}: auf den Hintergrund eines Ordners oder die Seitenleiste ziehen"
 msgid "{name}: drag it onto an item"
 msgstr "{name}: auf ein Objekt ziehen"
 
-#: src/backgrounds.rs:195 src/sidebar.rs:117 src/sidebar.rs:937
-#: src/window/prefs.rs:1573 src/window/prefs.rs:1927
+#: src/backgrounds.rs:195 src/sidebar.rs:117 src/sidebar.rs:935
+#: src/window/prefs.rs:1705 src/window/prefs.rs:2055
 msgid "_Remove"
 msgstr "_Entfernen"
 
@@ -406,8 +415,8 @@ msgstr "_Entfernen"
 msgid "Backgrounds and Emblems"
 msgstr "Hintergründe und Embleme"
 
-#: src/backgrounds.rs:231 src/bulkrename.rs:566 src/props.rs:94
-#: src/window.rs:2324 src/window.rs:3470 src/window.rs:3548
+#: src/backgrounds.rs:231 src/bulkrename.rs:566 src/props.rs:86
+#: src/window.rs:2358 src/window.rs:3505 src/window.rs:3613 src/window.rs:3628
 msgid "_Close"
 msgstr "_Schließen"
 
@@ -443,7 +452,7 @@ msgstr "Neues _Emblem hinzufügen …"
 msgid "Drag an emblem onto an item (onto one of the selected ones: onto all of them). Erase takes them all off."
 msgstr "Ziehen Sie ein Emblem auf ein Objekt (auf eines der ausgewählten: auf alle). „Löschen“ entfernt alle Embleme."
 
-#: src/backgrounds.rs:245 src/props.rs:133 src/props.rs:791
+#: src/backgrounds.rs:245 src/props.rs:218 src/props.rs:916
 msgid "Emblems"
 msgstr "Embleme"
 
@@ -471,7 +480,7 @@ msgstr "Das Muster konnte nicht hinzugefügt werden"
 msgid "Add a New Emblem"
 msgstr "Neues Emblem hinzufügen"
 
-#: src/backgrounds.rs:379 src/backgrounds.rs:429 src/window/prefs.rs:1595
+#: src/backgrounds.rs:379 src/backgrounds.rs:429 src/window/prefs.rs:1725
 msgid "_Add"
 msgstr "_Hinzufügen"
 
@@ -651,7 +660,7 @@ msgstr "Mit „Am Ende“: die Nummer vor die Endung (z. B. „.jpg“) statt da
 msgid "Enumerate"
 msgstr "Nummerieren"
 
-#: src/bulkrename.rs:569 src/props.rs:470
+#: src/bulkrename.rs:569 src/props.rs:596
 msgid "_Apply"
 msgstr "_Anwenden"
 
@@ -768,7 +777,7 @@ msgstr "_Benutzername:"
 msgid "Reconnect: keep in the side pane"
 msgstr "Verbindung wiederherstellen: in der Seitenleiste behalten"
 
-#: src/connect.rs:204 src/connect.rs:354 src/window.rs:1163
+#: src/connect.rs:204 src/connect.rs:354 src/window.rs:1183
 msgid "Could not add bookmark"
 msgstr "Lesezeichen konnte nicht hinzugefügt werden"
 
@@ -861,7 +870,7 @@ msgstr "Erstellt"
 msgid "By _Owner"
 msgstr "Nach _Besitzer"
 
-#: src/details.rs:43 src/props.rs:401
+#: src/details.rs:43 src/props.rs:527
 msgid "Owner"
 msgstr "Besitzer"
 
@@ -869,7 +878,7 @@ msgstr "Besitzer"
 msgid "By _Group"
 msgstr "Nach G_ruppe"
 
-#: src/details.rs:44 src/props.rs:401
+#: src/details.rs:44 src/props.rs:527
 msgid "Group"
 msgstr "Gruppe"
 
@@ -877,7 +886,7 @@ msgstr "Gruppe"
 msgid "By _Permissions"
 msgstr "Nach Zugriffs_rechten"
 
-#: src/details.rs:45 src/props.rs:137 src/props.rs:792
+#: src/details.rs:45 src/props.rs:222 src/props.rs:917
 msgid "Permissions"
 msgstr "Zugriffsrechte"
 
@@ -905,7 +914,7 @@ msgstr "Endung"
 msgid "By _Location"
 msgstr "Nach _Ort"
 
-#: src/details.rs:49 src/search.rs:21 src/window/prefs.rs:1535
+#: src/details.rs:49 src/search.rs:21 src/window/prefs.rs:1668
 msgid "Location"
 msgstr "Ort"
 
@@ -943,7 +952,7 @@ msgstr "Alle Dateien auf „{name}“ (/dev/{dev}) werden gelöscht. Das lässt 
 msgid "_File system:"
 msgstr "_Dateisystem:"
 
-#: src/format.rs:131 src/window/prefs.rs:2020 src/window/prefs.rs:2158
+#: src/format.rs:131 src/window/prefs.rs:2148 src/window/prefs.rs:2286
 msgid "_Name:"
 msgstr "_Name:"
 
@@ -974,9 +983,9 @@ msgstr "„{name}“ konnte nicht formatiert werden"
 msgid "“{name}” was formatted"
 msgstr "„{name}“ wurde formatiert"
 
-#: src/i18n.rs:105 src/i18n.rs:106 src/i18n.rs:107 src/info.rs:255
-#: src/ops.rs:1572 src/pane.rs:1657 src/pane.rs:4098 src/pane.rs:4116
-#: src/props.rs:301 src/props.rs:482
+#: src/i18n.rs:157 src/i18n.rs:158 src/i18n.rs:159 src/info.rs:255
+#: src/ops.rs:1591 src/pane.rs:1690 src/pane.rs:4304 src/pane.rs:4325
+#: src/props.rs:427 src/props.rs:608
 #, rust-format
 msgid "{n} item"
 msgid_plural "{n} items"
@@ -998,7 +1007,7 @@ msgid_plural "{n} folders"
 msgstr[0] "{n} Ordner"
 msgstr[1] "{n} Ordner"
 
-#: src/info.rs:333 src/ops.rs:2227
+#: src/info.rs:333 src/ops.rs:2258
 #, rust-format
 msgid "{n} file"
 msgid_plural "{n} files"
@@ -1034,7 +1043,7 @@ msgstr "Fenster und Reiter"
 msgid "New window"
 msgstr "Neues Fenster"
 
-#: src/keys.rs:25 src/window.rs:1797
+#: src/keys.rs:25 src/window.rs:1817
 msgid "Close tab"
 msgstr "Reiter schließen"
 
@@ -1140,12 +1149,12 @@ msgstr "Persönlicher Ordner"
 msgid "File system"
 msgstr "Dateisystem"
 
-#: src/keys.rs:50 src/sidebar.rs:1305
+#: src/keys.rs:50 src/sidebar.rs:1303
 msgid "Desktop"
 msgstr "Schreibtisch"
 
-#: src/keys.rs:51 src/pane.rs:1234 src/pane/build.rs:208 src/sidebar.rs:1320
-#: src/sidebar.rs:1321 src/window.rs:2493 src/window/prefs.rs:384
+#: src/keys.rs:51 src/pane.rs:1266 src/pane/build.rs:208 src/sidebar.rs:1318
+#: src/sidebar.rs:1319 src/window.rs:2527 src/window/prefs.rs:418
 msgid "Trash"
 msgstr "Papierkorb"
 
@@ -1174,7 +1183,7 @@ msgstr "Abbrechen (Suche oder Ortsleiste schließen)"
 msgid "Opening"
 msgstr "Öffnen"
 
-#: src/keys.rs:59 src/window.rs:3585
+#: src/keys.rs:59 src/window.rs:3665
 msgid "Open in new tab"
 msgstr "In neuem Reiter öffnen"
 
@@ -1199,7 +1208,7 @@ msgstr "Im Terminal öffnen"
 #: src/keys.rs:74 src/keys.rs:75 src/keys.rs:76 src/keys.rs:77 src/keys.rs:78
 #: src/keys.rs:79 src/keys.rs:80 src/keys.rs:81 src/keys.rs:82 src/keys.rs:83
 #: src/keys.rs:84 src/keys.rs:85 src/keys.rs:86 src/keys.rs:87
-#: src/window/prefs.rs:468
+#: src/window/prefs.rs:541
 msgid "Files"
 msgstr "Dateien"
 
@@ -1227,7 +1236,7 @@ msgstr "Letzten Dateivorgang rückgängig machen"
 msgid "Redo the last undone file operation"
 msgstr "Zuletzt rückgängig gemachten Dateivorgang wiederholen"
 
-#: src/keys.rs:73 src/sidebar.rs:921 src/thispc.rs:357 src/window.rs:466
+#: src/keys.rs:73 src/sidebar.rs:919 src/thispc.rs:357 src/window.rs:485
 msgid "Rename"
 msgstr "Umbenennen"
 
@@ -1292,7 +1301,7 @@ msgstr "Symbolansicht"
 #: src/keys.rs:101 src/keys.rs:102 src/keys.rs:103 src/keys.rs:104
 #: src/keys.rs:105 src/keys.rs:106 src/keys.rs:107 src/keys.rs:108
 #: src/keys.rs:109 src/keys.rs:110 src/keys.rs:111 src/keys.rs:112
-#: src/keys.rs:113 src/keys.rs:114 src/window.rs:508
+#: src/keys.rs:113 src/keys.rs:114 src/window.rs:527
 msgid "View"
 msgstr "Ansicht"
 
@@ -1352,15 +1361,15 @@ msgstr "Ansicht auf Vorgaben zurücksetzen"
 msgid "Lock the toolbar (no dragging its buttons around)"
 msgstr "Werkzeugleiste sperren (Knöpfe nicht verschiebbar)"
 
-#: src/keys.rs:106 src/window.rs:561
+#: src/keys.rs:106 src/window.rs:580
 msgid "Zoom in"
 msgstr "Vergrößern"
 
-#: src/keys.rs:107 src/window.rs:559
+#: src/keys.rs:107 src/window.rs:578
 msgid "Zoom out"
 msgstr "Verkleinern"
 
-#: src/keys.rs:108 src/window.rs:560
+#: src/keys.rs:108 src/window.rs:579
 msgid "Normal size"
 msgstr "Normale Größe"
 
@@ -1393,7 +1402,7 @@ msgid "Add bookmark"
 msgstr "Lesezeichen hinzufügen"
 
 #: src/keys.rs:115 src/keys.rs:116 src/keys.rs:117 src/keys.rs:118
-#: src/keys.rs:119
+#: src/keys.rs:119 src/keys.rs:120
 msgid "Bookmarks and Help"
 msgstr "Lesezeichen und Hilfe"
 
@@ -1406,28 +1415,41 @@ msgid "Preferences"
 msgstr "Einstellungen"
 
 #: src/keys.rs:118
+msgid "Manual"
+msgstr "Handbuch"
+
+#: src/keys.rs:119
 msgid "Keyboard shortcuts"
 msgstr "Tastenkürzel"
 
-#: src/keys.rs:119
+#: src/keys.rs:120
 msgid "About"
 msgstr "Info"
 
-#: src/ops.rs:194
+#: src/main.rs:65
+msgid "Show Voyager's version and quit"
+msgstr "Voyagers Version zeigen und beenden"
+
+#. TRANSLATORS: in --help's first line, after "voyager [OPTION…]".
+#: src/main.rs:69
+msgid "[FOLDER…]"
+msgstr "[ORDNER …]"
+
+#: src/ops.rs:195
 #, rust-format
 msgid "{n} second"
 msgid_plural "{n} seconds"
 msgstr[0] "{n} Sekunde"
 msgstr[1] "{n} Sekunden"
 
-#: src/ops.rs:195
+#: src/ops.rs:196
 #, rust-format
 msgid "{n} minute"
 msgid_plural "{n} minutes"
 msgstr[0] "{n} Minute"
 msgstr[1] "{n} Minuten"
 
-#: src/ops.rs:196
+#: src/ops.rs:197
 #, rust-format
 msgid "{n} hour"
 msgid_plural "{n} hours"
@@ -1435,371 +1457,371 @@ msgstr[0] "{n} Stunde"
 msgstr[1] "{n} Stunden"
 
 #. TRANSLATORS: "2 hours, 5 minutes".
-#: src/ops.rs:201
+#: src/ops.rs:202
 #, rust-format
 msgid "{hours}, {minutes}"
 msgstr "{hours}, {minutes}"
 
-#: src/ops.rs:202
+#: src/ops.rs:203
 #, rust-format
 msgid "approximately {hours}"
 msgstr "ungefähr {hours}"
 
-#: src/ops.rs:210
+#: src/ops.rs:211
 #, rust-format
 msgid "Copying “{name}”"
 msgstr "„{name}“ wird kopiert"
 
-#: src/ops.rs:211 src/ops.rs:927
+#: src/ops.rs:212 src/ops.rs:957
 #, rust-format
 msgid "Moving “{name}”"
 msgstr "„{name}“ wird verschoben"
 
-#: src/ops.rs:212
+#: src/ops.rs:213
 #, rust-format
 msgid "Linking “{name}”"
 msgstr "„{name}“ wird verknüpft"
 
-#: src/ops.rs:222
+#: src/ops.rs:223
 #, rust-format
 msgid "{done} of {total}"
 msgstr "{done} von {total}"
 
 #. TRANSLATORS: after "4 MB of 10 MB": " — 2 minutes left (1 MB/sec)".
-#: src/ops.rs:227
+#: src/ops.rs:228
 #, rust-format
 msgid " — {time} left ({rate}/sec)"
 msgstr " — noch {time} ({rate}/s)"
 
-#: src/ops.rs:235
+#: src/ops.rs:236
 #, rust-format
 msgid "{done} of {total} item"
 msgid_plural "{done} of {total} items"
 msgstr[0] "{done} von {total} Objekt"
 msgstr[1] "{done} von {total} Objekten"
 
-#: src/ops.rs:238
+#: src/ops.rs:239
 #, rust-format
 msgid " — {time} left"
 msgstr " — noch {time}"
 
-#: src/ops.rs:260
+#: src/ops.rs:286
 #, rust-format
 msgid "Folder, modified {date}"
 msgstr "Ordner, geändert {date}"
 
-#: src/ops.rs:262
+#: src/ops.rs:288
 #, rust-format
 msgid "{size}, modified {date}"
 msgstr "{size}, geändert {date}"
 
-#: src/ops.rs:534
+#: src/ops.rs:560
 #, rust-format
 msgid "Deleting “{name}”"
 msgstr "„{name}“ wird gelöscht"
 
-#: src/ops.rs:539 src/ops.rs:560 src/ops.rs:570
+#: src/ops.rs:565 src/ops.rs:586 src/ops.rs:596
 #, rust-format
 msgid "Error while deleting “{name}”"
 msgstr "Fehler beim Löschen von „{name}“"
 
-#: src/ops.rs:633 src/ops.rs:677 src/ops.rs:855
+#: src/ops.rs:662 src/ops.rs:706 src/ops.rs:884
 #, rust-format
 msgid "Error while copying “{name}”"
 msgstr "Fehler beim Kopieren von „{name}“"
 
-#: src/ops.rs:693 src/ops.rs:943
+#: src/ops.rs:722 src/ops.rs:973
 #, rust-format
 msgid "Error while reading “{name}”"
 msgstr "Fehler beim Lesen von „{name}“"
 
-#: src/ops.rs:721
+#: src/ops.rs:750
 msgid "The drive is formatted as FAT32, which holds no file of 4 GB or more. Formatted as exFAT it could hold it."
 msgstr "Das Laufwerk ist als FAT32 formatiert und kann keine Datei von 4 GB oder mehr aufnehmen. Als exFAT formatiert könnte es sie aufnehmen."
 
-#: src/ops.rs:722
+#: src/ops.rs:751
 #, rust-format
 msgid "“{name}” is too big for the drive"
 msgstr "„{name}“ ist zu groß für das Laufwerk"
 
-#: src/ops.rs:790
+#: src/ops.rs:819
 #, rust-format
 msgid "“{name}” is different after copying"
 msgstr "„{name}“ ist nach dem Kopieren anders"
 
-#: src/ops.rs:791
+#: src/ops.rs:820
 msgid "The copy doesn’t match the original (their CRC32 checksums differ): it was changed on the way. Retry copies it again; Skip keeps it as it is (and a moved file’s original too)."
 msgstr "Die Kopie stimmt nicht mit dem Original überein (ihre CRC32-Prüfsummen unterscheiden sich): Sie wurde unterwegs verändert. „Wiederholen“ kopiert sie erneut; „Überspringen“ behält sie, wie sie ist (und bei einer verschobenen Datei auch das Original)."
 
-#: src/ops.rs:793
+#: src/ops.rs:822
 #, rust-format
 msgid "Error while checking “{name}”"
 msgstr "Fehler beim Prüfen von „{name}“"
 
-#: src/ops.rs:871
+#: src/ops.rs:900
 #, rust-format
 msgid "Checking “{name}”"
 msgstr "„{name}“ wird geprüft"
 
-#: src/ops.rs:992
+#: src/ops.rs:1022
 #, rust-format
 msgid "Error while moving “{name}”"
 msgstr "Fehler beim Verschieben von „{name}“"
 
-#: src/ops.rs:1021 src/ops.rs:1108 src/ops.rs:1148 src/ops.rs:1171
-#: src/ops.rs:1699
+#: src/ops.rs:1051 src/ops.rs:1138 src/ops.rs:1178 src/ops.rs:1201
+#: src/ops.rs:1718
 msgid "Preparing…"
 msgstr "Wird vorbereitet …"
 
-#: src/ops.rs:1030
+#: src/ops.rs:1060
 msgid "The destination is inside the source folder."
 msgstr "Das Ziel liegt innerhalb des Quellordners."
 
-#: src/ops.rs:1033
+#: src/ops.rs:1063
 #, rust-format
 msgid "Cannot copy “{name}” into itself"
 msgstr "„{name}“ kann nicht in sich selbst kopiert werden"
 
-#: src/ops.rs:1033
+#: src/ops.rs:1063
 #, rust-format
 msgid "Cannot move “{name}” into itself"
 msgstr "„{name}“ kann nicht in sich selbst verschoben werden"
 
 #. TRANSLATORS: the name of a link made beside its target.
-#: src/ops.rs:1072
+#: src/ops.rs:1102
 #, rust-format
 msgid "Link to {name}"
 msgstr "Verknüpfung mit {name}"
 
-#: src/ops.rs:1086
+#: src/ops.rs:1116
 #, rust-format
 msgid "Cannot create link to “{name}”"
 msgstr "Verknüpfung mit „{name}“ kann nicht angelegt werden"
 
-#: src/ops.rs:1120
+#: src/ops.rs:1150
 #, rust-format
 msgid "Trashing “{name}”"
 msgstr "„{name}“ wird in den Papierkorb verschoben"
 
-#: src/ops.rs:1124
+#: src/ops.rs:1154
 #, rust-format
 msgid "“{name}” can’t be put in the trash. Delete it permanently?"
 msgstr "„{name}“ kann nicht in den Papierkorb verschoben werden. Endgültig löschen?"
 
-#: src/ops.rs:1228
+#: src/ops.rs:1258
 #, rust-format
 msgid "Paused — {progress}"
 msgstr "Angehalten — {progress}"
 
-#: src/ops.rs:1264 src/window/prefs.rs:375
+#: src/ops.rs:1294 src/window/prefs.rs:409
 msgid "File Operations"
 msgstr "Dateivorgänge"
 
-#: src/ops.rs:1480
+#: src/ops.rs:1499
 msgid "Pause"
 msgstr "Anhalten"
 
-#: src/ops.rs:1480
+#: src/ops.rs:1499
 msgid "Resume"
 msgstr "Fortsetzen"
 
-#: src/ops.rs:1505 src/window.rs:3307
+#: src/ops.rs:1524 src/window.rs:3348
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: src/ops.rs:1509
+#: src/ops.rs:1528
 msgid "Waiting for other operations…"
 msgstr "Wartet auf andere Vorgänge …"
 
-#: src/ops.rs:1512
+#: src/ops.rs:1531
 msgid "Start now, alongside the running operations"
 msgstr "Jetzt starten, neben den laufenden Vorgängen"
 
-#: src/ops.rs:1579
+#: src/ops.rs:1598
 #, rust-format
 msgid "Copying {what} to “{folder}”"
 msgstr "{what} wird nach „{folder}“ kopiert"
 
-#: src/ops.rs:1580
+#: src/ops.rs:1599
 #, rust-format
 msgid "Moving {what} to “{folder}”"
 msgstr "{what} wird nach „{folder}“ verschoben"
 
-#: src/ops.rs:1581
+#: src/ops.rs:1600
 #, rust-format
 msgid "Creating links to {what}"
 msgstr "Verknüpfungen mit {what} werden angelegt"
 
-#: src/ops.rs:1584
+#: src/ops.rs:1603
 #, rust-format
 msgid "Moving {n} item to the Trash"
 msgid_plural "Moving {n} items to the Trash"
 msgstr[0] "{n} Objekt wird in den Papierkorb verschoben"
 msgstr[1] "{n} Objekte werden in den Papierkorb verschoben"
 
-#: src/ops.rs:1585
+#: src/ops.rs:1604
 #, rust-format
 msgid "Deleting {n} item"
 msgid_plural "Deleting {n} items"
 msgstr[0] "{n} Objekt wird gelöscht"
 msgstr[1] "{n} Objekte werden gelöscht"
 
-#: src/ops.rs:1586
+#: src/ops.rs:1605
 msgid "Emptying the Trash"
 msgstr "Papierkorb wird geleert"
 
-#: src/ops.rs:1979
+#: src/ops.rs:2010
 #, rust-format
 msgid "{n} Item"
 msgid_plural "{n} Items"
 msgstr[0] "{n} Objekt"
 msgstr[1] "{n} Objekten"
 
-#: src/ops.rs:1987
+#: src/ops.rs:2018
 #, rust-format
 msgid "Copy of {what}"
 msgstr "Kopieren von {what}"
 
-#: src/ops.rs:1988
+#: src/ops.rs:2019
 #, rust-format
 msgid "Move of {what}"
 msgstr "Verschieben von {what}"
 
-#: src/ops.rs:1989
+#: src/ops.rs:2020
 #, rust-format
 msgid "Link of {what}"
 msgstr "Verknüpfen von {what}"
 
-#: src/ops.rs:1994
+#: src/ops.rs:2025
 #, rust-format
 msgid "Move to Trash of {what}"
 msgstr "In den Papierkorb verschieben von {what}"
 
-#: src/ops.rs:1996
+#: src/ops.rs:2027
 #, rust-format
 msgid "Restore of {what}"
 msgstr "Wiederherstellen von {what}"
 
-#: src/ops.rs:1998
+#: src/ops.rs:2029
 #, rust-format
 msgid "Rename of {what}"
 msgstr "Umbenennen von {what}"
 
-#: src/ops.rs:2000
+#: src/ops.rs:2031
 #, rust-format
 msgid "Creation of Folder {what}"
 msgstr "Anlegen des Ordners {what}"
 
-#: src/ops.rs:2000
+#: src/ops.rs:2031
 #, rust-format
 msgid "Creation of {what}"
 msgstr "Anlegen von {what}"
 
-#: src/ops.rs:2002
+#: src/ops.rs:2033
 #, rust-format
 msgid "Change of Permissions of {what}"
 msgstr "Ändern der Zugriffsrechte von {what}"
 
-#: src/ops.rs:2004
+#: src/ops.rs:2035
 #, rust-format
 msgid "Change of Owner or Group of {what}"
 msgstr "Ändern von Besitzer oder Gruppe von {what}"
 
-#: src/ops.rs:2011
+#: src/ops.rs:2042
 #, rust-format
 msgid "_Undo {action}"
 msgstr "{action} _rückgängig machen"
 
-#: src/ops.rs:2016
+#: src/ops.rs:2047
 #, rust-format
 msgid "_Redo {action}"
 msgstr "{action} _wiederholen"
 
-#: src/ops.rs:2028
+#: src/ops.rs:2059
 msgid "There is nothing to undo."
 msgstr "Es gibt nichts rückgängig zu machen."
 
-#: src/ops.rs:2037
+#: src/ops.rs:2068
 msgid "There is nothing to redo."
 msgstr "Es gibt nichts zu wiederholen."
 
-#: src/ops.rs:2057
+#: src/ops.rs:2088
 msgid "Nothing to do: the items are gone."
 msgstr "Nichts zu tun: Die Objekte sind nicht mehr da."
 
-#: src/ops.rs:2068
+#: src/ops.rs:2099
 msgid "Nothing to undo: the item is gone."
 msgstr "Nichts rückgängig zu machen: Das Objekt ist nicht mehr da."
 
-#: src/ops.rs:2090
+#: src/ops.rs:2121
 #, rust-format
 msgid "“{name}” is already used."
 msgstr "„{name}“ wird bereits verwendet."
 
-#: src/ops.rs:2107
+#: src/ops.rs:2138
 msgid "Only local files can change owner or group."
 msgstr "Nur bei lokalen Dateien können Besitzer oder Gruppe geändert werden."
 
-#: src/ops.rs:2124
+#: src/ops.rs:2155
 msgid "Nothing to undo: the copies are gone or replaced other files."
 msgstr "Nichts rückgängig zu machen: Die Kopien sind nicht mehr da oder haben andere Dateien ersetzt."
 
-#: src/ops.rs:2130
+#: src/ops.rs:2161
 msgid "Nothing to undo: the moved items are gone."
 msgstr "Nichts rückgängig zu machen: Die verschobenen Objekte sind nicht mehr da."
 
-#: src/ops.rs:2166
+#: src/ops.rs:2197
 msgid "Nothing to redo: the items are gone."
 msgstr "Nichts zu wiederholen: Die Objekte sind nicht mehr da."
 
-#: src/ops.rs:2177
+#: src/ops.rs:2208
 msgid "Nothing to do: the items are no longer in the Trash."
 msgstr "Nichts zu tun: Die Objekte sind nicht mehr im Papierkorb."
 
-#: src/ops.rs:2228
+#: src/ops.rs:2259
 #, rust-format
 msgid "Checked {files}: every copy matches its original."
 msgstr "{files} geprüft: Jede Kopie stimmt mit ihrem Original überein."
 
-#: src/ops.rs:2232
+#: src/ops.rs:2263
 #, rust-format
 msgid "… and {n} more"
 msgstr "… und {n} weitere"
 
-#: src/ops.rs:2238
+#: src/ops.rs:2269
 #, rust-format
 msgid "{n} copy doesn’t match its original"
 msgid_plural "{n} copies don’t match their originals"
 msgstr[0] "{n} Kopie stimmt nicht mit ihrem Original überein"
 msgstr[1] "{n} Kopien stimmen nicht mit ihren Originalen überein"
 
-#: src/ops.rs:2242
+#: src/ops.rs:2273
 #, rust-format
 msgid "They were kept as they are, and the originals of moved files were kept too. {n} other file matched."
 msgid_plural "They were kept as they are, and the originals of moved files were kept too. {n} other files matched."
 msgstr[0] "Sie wurden behalten, wie sie sind, ebenso die Originale verschobener Dateien. {n} weitere Datei stimmte überein."
 msgstr[1] "Sie wurden behalten, wie sie sind, ebenso die Originale verschobener Dateien. {n} weitere Dateien stimmten überein."
 
-#: src/ops.rs:2256
+#: src/ops.rs:2287
 msgid "Process completed"
 msgstr "Vorgang abgeschlossen"
 
-#: src/ops.rs:2273
+#: src/ops.rs:2304
 #, rust-format
 msgid "Merge folder “{name}”?"
 msgstr "Ordner „{name}“ zusammenführen?"
 
-#: src/ops.rs:2275
+#: src/ops.rs:2306
 #, rust-format
 msgid "Replace folder “{name}”?"
 msgstr "Ordner „{name}“ ersetzen?"
 
-#: src/ops.rs:2277
+#: src/ops.rs:2308
 #, rust-format
 msgid "Replace file “{name}”?"
 msgstr "Datei „{name}“ ersetzen?"
 
-#: src/ops.rs:2280
+#: src/ops.rs:2311
 #, rust-format
 msgid ""
 "A folder with the same name already exists in “{folder}”.\n"
@@ -1808,7 +1830,7 @@ msgstr ""
 "In „{folder}“ gibt es bereits einen Ordner mit demselben Namen.\n"
 "Beim Zusammenführen wird nachgefragt, bevor darin Dateien ersetzt werden, die sich überschneiden."
 
-#: src/ops.rs:2282
+#: src/ops.rs:2313
 #, rust-format
 msgid ""
 "Another folder with the same name already exists in “{folder}”.\n"
@@ -1817,7 +1839,7 @@ msgstr ""
 "In „{folder}“ gibt es bereits einen anderen Ordner mit demselben Namen.\n"
 "Beim Ersetzen wird sein Inhalt überschrieben."
 
-#: src/ops.rs:2284
+#: src/ops.rs:2315
 #, rust-format
 msgid ""
 "Another file with the same name already exists in “{folder}”.\n"
@@ -1826,11 +1848,11 @@ msgstr ""
 "In „{folder}“ gibt es bereits eine andere Datei mit demselben Namen.\n"
 "Beim Ersetzen wird ihr Inhalt überschrieben."
 
-#: src/ops.rs:2293
+#: src/ops.rs:2324
 msgid "File conflict"
 msgstr "Dateikonflikt"
 
-#: src/ops.rs:2296
+#: src/ops.rs:2327
 #, rust-format
 msgid ""
 "Original: {original}\n"
@@ -1839,170 +1861,176 @@ msgstr ""
 "Original: {original}\n"
 "Ersetzen durch: {new}"
 
-#: src/ops.rs:2298
+#: src/ops.rs:2329
 msgid "Apply this action to all conflicts"
 msgstr "Diese Aktion auf alle Konflikte anwenden"
 
-#: src/ops.rs:2306
+#: src/ops.rs:2337
 msgid "Select a _new name for the destination"
 msgstr "Einen _neuen Namen für das Ziel wählen"
 
-#: src/ops.rs:2312 src/window/prefs.rs:1731
+#: src/ops.rs:2343 src/window/prefs.rs:1861
 msgid "R_eset"
 msgstr "_Zurücksetzen"
 
-#: src/ops.rs:2323 src/ops.rs:2388
+#: src/ops.rs:2354 src/ops.rs:2419
 msgid "_Skip"
 msgstr "Ü_berspringen"
 
-#: src/ops.rs:2324
+#: src/ops.rs:2355
 msgid "_Keep Both"
 msgstr "_Beide behalten"
 
-#: src/ops.rs:2325
+#: src/ops.rs:2356
 msgid "_Merge"
 msgstr "_Zusammenführen"
 
-#: src/ops.rs:2325
+#: src/ops.rs:2356
 msgid "_Replace"
 msgstr "_Ersetzen"
 
-#: src/ops.rs:2339 src/sidebar.rs:136 src/sidebar.rs:978
+#: src/ops.rs:2370 src/sidebar.rs:136 src/sidebar.rs:976
 msgid "_Rename"
 msgstr "_Umbenennen"
 
-#: src/ops.rs:2387
+#: src/ops.rs:2418
 msgid "S_kip All"
 msgstr "Alle übe_rspringen"
 
-#: src/ops.rs:2390 src/window/menus.rs:176
+#: src/ops.rs:2421 src/window/menus.rs:177
 msgid "_Delete Permanently"
 msgstr "Endgültig _löschen"
 
-#: src/ops.rs:2392
+#: src/ops.rs:2423
 msgid "_Retry"
 msgstr "_Wiederholen"
 
-#: src/ops.rs:2463
+#: src/ops.rs:2494
 #, rust-format
 msgid "Error removing file {path}: {reason}"
 msgstr "Fehler beim Entfernen der Datei {path}: {reason}"
 
-#: src/pane.rs:251
+#: src/pane.rs:261
 msgid "Folder"
 msgstr "Ordner"
 
-#: src/pane.rs:1036 src/pane.rs:1237 src/sidebar.rs:97 src/window.rs:2487
+#: src/pane.rs:1068 src/pane.rs:1269 src/sidebar.rs:97 src/window.rs:2521
 msgid "This PC"
 msgstr "Dieser PC"
 
-#: src/pane.rs:1240 src/sidebar.rs:534 src/sidebar.rs:537 src/window.rs:2489
+#: src/pane.rs:1272 src/sidebar.rs:532 src/sidebar.rs:535 src/window.rs:2523
 msgid "Network"
 msgstr "Netzwerk"
 
-#: src/pane.rs:1243 src/sidebar.rs:1314 src/thispc.rs:177 src/window.rs:2498
+#: src/pane.rs:1275 src/sidebar.rs:1312 src/thispc.rs:177 src/window.rs:2532
 msgid "File System"
 msgstr "Dateisystem"
 
-#: src/pane.rs:1246 src/sidebar.rs:1285 src/window.rs:2491
+#: src/pane.rs:1278 src/sidebar.rs:1283 src/window.rs:2525
 msgid "Home"
 msgstr "Persönlicher Ordner"
 
-#: src/pane.rs:1430
+#: src/pane.rs:1463
 #, rust-format
 msgid "Error while reading the folder: {error}"
 msgstr "Fehler beim Lesen des Ordners: {error}"
 
-#: src/pane.rs:1482
+#: src/pane.rs:1515
 #, rust-format
 msgid "Could not open “{location}”: {error}"
 msgstr "„{location}“ konnte nicht geöffnet werden: {error}"
 
 #. TRANSLATORS: a folder's number of items when it couldn't be counted.
-#: src/pane.rs:1659
+#: src/pane.rs:1692
 msgid "? items"
 msgstr "? Objekte"
 
 #. TRANSLATORS: the type of a link: "Link (PNG image)".
-#: src/pane.rs:2049
+#: src/pane.rs:2188
 #, rust-format
 msgid "Link ({type})"
 msgstr "Verknüpfung ({type})"
 
-#: src/pane.rs:2875 src/window/menus.rs:65
+#: src/pane.rs:3020 src/window/menus.rs:65
 msgid "_Visible Columns…"
 msgstr "_Sichtbare Spalten …"
 
-#: src/pane.rs:4005 src/props.rs:1329
+#: src/pane.rs:4211 src/props.rs:1454
 msgid "Could not change the emblems"
 msgstr "Die Embleme konnten nicht geändert werden"
 
-#: src/pane.rs:4021
+#: src/pane.rs:4227
 msgid "Could not change the background"
 msgstr "Der Hintergrund konnte nicht geändert werden"
 
 #. TRANSLATORS: after the number of items in the status bar.
-#: src/pane.rs:4109
+#: src/pane.rs:4315
 #, rust-format
 msgid ", Free space: {size}"
 msgstr ", freier Speicher: {size}"
 
-#: src/pane.rs:4112
+#. TRANSLATORS: after the number of items, when an icon or compact
+#. view shows a great many of them as a list for the while.
+#: src/pane.rs:4319
+msgid " — shown as a list: too many for the icon view"
+msgstr " — als Liste angezeigt: zu viele für die Symbolansicht"
+
+#: src/pane.rs:4321
 #, rust-format
 msgid "Loading… {n} item"
 msgid_plural "Loading… {n} items"
 msgstr[0] "Wird geladen … {n} Objekt"
 msgstr[1] "Wird geladen … {n} Objekte"
 
-#: src/pane.rs:4118
+#: src/pane.rs:4327
 #, rust-format
 msgid " ({n} hidden)"
 msgstr " ({n} verborgen)"
 
 #. TRANSLATORS: {count} is a folder's number of items: "12 items".
-#: src/pane.rs:4130
+#: src/pane.rs:4339
 #, rust-format
 msgid "“{name}” selected (containing {count})"
 msgstr "„{name}“ ausgewählt (enthält {count})"
 
-#: src/pane.rs:4131
+#: src/pane.rs:4340
 #, rust-format
 msgid "“{name}” selected"
 msgstr "„{name}“ ausgewählt"
 
-#: src/pane.rs:4134
+#: src/pane.rs:4343
 #, rust-format
 msgid "“{name}” selected ({size})"
 msgstr "„{name}“ ausgewählt ({size})"
 
-#: src/pane.rs:4142
+#: src/pane.rs:4351
 #, rust-format
 msgid "{n} item selected ({size})"
 msgid_plural "{n} items selected ({size})"
 msgstr[0] "{n} Objekt ausgewählt ({size})"
 msgstr[1] "{n} Objekte ausgewählt ({size})"
 
-#: src/pane.rs:4143 src/pane.rs:4148
+#: src/pane.rs:4352 src/pane.rs:4357
 #, rust-format
 msgid "{n} folder selected"
 msgid_plural "{n} folders selected"
 msgstr[0] "{n} Ordner ausgewählt"
 msgstr[1] "{n} Ordner ausgewählt"
 
-#: src/pane.rs:4146
+#: src/pane.rs:4355
 #, rust-format
 msgid "{folders}, {others} ({size})"
 msgstr "{folders}, {others} ({size})"
 
-#: src/pane.rs:4149
+#: src/pane.rs:4358
 #, rust-format
 msgid "{n} other item selected"
 msgid_plural "{n} other items selected"
 msgstr[0] "{n} weiteres Objekt ausgewählt"
 msgstr[1] "{n} weitere Objekte ausgewählt"
 
-#: src/pane/build.rs:112 src/search.rs:719 src/window/prefs.rs:1528
-#: src/window/prefs.rs:1836 src/window/prefs.rs:2055
+#: src/pane/build.rs:112 src/search.rs:745 src/window/prefs.rs:1661
+#: src/window/prefs.rs:1964 src/window/prefs.rs:2183
 msgid "Name"
 msgstr "Name"
 
@@ -2025,295 +2053,295 @@ msgid_plural "{n} items, totalling {size}"
 msgstr[0] "{n} Objekt, insgesamt {size}"
 msgstr[1] "{n} Objekte, insgesamt {size}"
 
-#: src/props.rs:88 src/props.rs:225
+#: src/props.rs:96 src/props.rs:116
+msgid "Could not read properties"
+msgstr "Eigenschaften konnten nicht gelesen werden"
+
+#: src/props.rs:96 src/props.rs:116
+msgid "The file may have been removed."
+msgstr "Die Datei wurde möglicherweise entfernt."
+
+#: src/props.rs:189 src/props.rs:351
 #, rust-format
 msgid "{name} Properties"
 msgstr "Eigenschaften von {name}"
 
-#: src/props.rs:90
+#: src/props.rs:191
 #, rust-format
 msgid "Properties of {n} item"
 msgid_plural "Properties of {n} items"
 msgstr[0] "Eigenschaften von {n} Objekt"
 msgstr[1] "Eigenschaften von {n} Objekten"
 
-#: src/props.rs:115
-msgid "Could not read properties"
-msgstr "Eigenschaften konnten nicht gelesen werden"
-
-#: src/props.rs:115
-msgid "The file may have been removed."
-msgstr "Die Datei wurde möglicherweise entfernt."
-
-#: src/props.rs:129 src/props.rs:790
+#: src/props.rs:214 src/props.rs:915
 msgid "Basic"
 msgstr "Allgemein"
 
-#: src/props.rs:145 src/props.rs:795
+#: src/props.rs:230 src/props.rs:920
 msgid "Notes"
 msgstr "Notizen"
 
-#: src/props.rs:165 src/props.rs:796 src/window/prefs.rs:679
+#: src/props.rs:257 src/props.rs:921 src/window/prefs.rs:752
 msgid "Media Info"
 msgstr "Medieninfo"
 
-#: src/props.rs:172 src/props.rs:794 src/window/prefs.rs:879
+#: src/props.rs:264 src/props.rs:919 src/window/prefs.rs:952
 msgid "Checksums"
 msgstr "Prüfsummen"
 
-#: src/props.rs:196
+#: src/props.rs:322
 msgid "Choose another icon"
 msgstr "Ein anderes Symbol wählen"
 
-#: src/props.rs:227
+#: src/props.rs:353
 msgid "Could not rename"
 msgstr "Umbenennen nicht möglich"
 
-#: src/props.rs:238
+#: src/props.rs:364
 msgid "Folder (inode/directory)"
 msgstr "Ordner (inode/directory)"
 
-#: src/props.rs:242
+#: src/props.rs:368
 msgid "Type:"
 msgstr "Typ:"
 
-#: src/props.rs:246
+#: src/props.rs:372
 msgid "Link target:"
 msgstr "Verknüpfungsziel:"
 
-#: src/props.rs:252 src/props.rs:305
+#: src/props.rs:378 src/props.rs:431
 msgid "Counting…"
 msgstr "Wird gezählt …"
 
-#: src/props.rs:256 src/util.rs:407
+#: src/props.rs:382 src/util.rs:417
 msgid "Unknown"
 msgstr "Unbekannt"
 
-#: src/props.rs:258 src/props.rs:308
+#: src/props.rs:384 src/props.rs:434
 msgid "Contents:"
 msgstr "Inhalt:"
 
-#: src/props.rs:261
+#: src/props.rs:387
 #, rust-format
 msgid "{size} ({bytes} byte)"
 msgid_plural "{size} ({bytes} bytes)"
 msgstr[0] "{size} ({bytes} Byte)"
 msgstr[1] "{size} ({bytes} Bytes)"
 
-#: src/props.rs:262
+#: src/props.rs:388
 msgid "Size:"
 msgstr "Größe:"
 
-#: src/props.rs:266 src/props.rs:311
+#: src/props.rs:392 src/props.rs:437
 msgid "Location:"
 msgstr "Ort:"
 
-#: src/props.rs:273
+#: src/props.rs:399
 msgid "Free space:"
 msgstr "Freier Speicher:"
 
-#: src/props.rs:275
+#: src/props.rs:401
 #, rust-format
 msgid "{free} of {total}"
 msgstr "{free} von {total}"
 
-#: src/props.rs:288
+#: src/props.rs:414
 msgid "Disk usage:"
 msgstr "Speicherbelegung:"
 
-#: src/props.rs:294
+#: src/props.rs:420
 msgid "Accessed:"
 msgstr "Zugegriffen:"
 
-#: src/props.rs:294
+#: src/props.rs:420
 msgid "Created:"
 msgstr "Erstellt:"
 
-#: src/props.rs:294
+#: src/props.rs:420
 msgid "Modified:"
 msgstr "Geändert:"
 
-#: src/props.rs:334
+#: src/props.rs:460
 msgid "Group:"
 msgstr "Gruppe:"
 
-#: src/props.rs:334
+#: src/props.rs:460
 msgid "Owner:"
 msgstr "Besitzer:"
 
-#: src/props.rs:343
+#: src/props.rs:469
 msgid "Execute"
 msgstr "Ausführen"
 
-#: src/props.rs:343
+#: src/props.rs:469
 msgid "Read"
 msgstr "Lesen"
 
-#: src/props.rs:343
+#: src/props.rs:469
 msgid "Write"
 msgstr "Schreiben"
 
-#: src/props.rs:360
+#: src/props.rs:486
 #, rust-format
 msgid "Mode: {mode}"
 msgstr "Modus: {mode}"
 
-#: src/props.rs:362
+#: src/props.rs:488
 msgid "Mode: mixed"
 msgstr "Modus: gemischt"
 
 #. TRANSLATORS: after "Mode: 0755", for folders.
-#: src/props.rs:365
+#: src/props.rs:491
 msgid "(execute = enter folder)"
 msgstr "(Ausführen = Ordner betreten)"
 
-#: src/props.rs:389
+#: src/props.rs:515
 msgid "Could not change permissions"
 msgstr "Zugriffsrechte konnten nicht geändert werden"
 
-#: src/props.rs:401
+#: src/props.rs:527
 msgid "Others"
 msgstr "Andere"
 
-#: src/props.rs:415
+#: src/props.rs:541
 msgid "Special"
 msgstr "Besondere"
 
-#: src/props.rs:421
+#: src/props.rs:547
 msgid "Run as the file’s owner, whoever starts it"
 msgstr "Als Besitzer der Datei ausführen, egal wer sie startet"
 
-#: src/props.rs:421
+#: src/props.rs:547
 msgid "Set user ID"
 msgstr "Benutzerkennung setzen"
 
-#: src/props.rs:422
+#: src/props.rs:548
 msgid "Run with the file’s group; in a folder, new items get the folder’s group"
 msgstr "Mit der Gruppe der Datei ausführen; in einem Ordner erhalten neue Objekte die Gruppe des Ordners"
 
-#: src/props.rs:422
+#: src/props.rs:548
 msgid "Set group ID"
 msgstr "Gruppenkennung setzen"
 
-#: src/props.rs:423
+#: src/props.rs:549
 msgid "In a folder: only an item’s owner can delete or rename it"
 msgstr "In einem Ordner: Nur der Besitzer eines Objekts kann es löschen oder umbenennen"
 
-#: src/props.rs:423
+#: src/props.rs:549
 msgid "Sticky"
 msgstr "Sticky"
 
-#: src/props.rs:437
+#: src/props.rs:563
 msgid "Apply to Enclosed Items…"
 msgstr "Auf enthaltene Objekte anwenden …"
 
-#: src/props.rs:439
+#: src/props.rs:565
 msgid "Give the folders inside these permissions and this group, and the files inside the same read and write permissions and group"
 msgstr "Den enthaltenen Ordnern diese Zugriffsrechte und diese Gruppe geben, den enthaltenen Dateien dieselben Lese- und Schreibrechte und dieselbe Gruppe"
 
-#: src/props.rs:462
+#: src/props.rs:588
 msgid "Apply these permissions to everything inside?"
 msgstr "Diese Zugriffsrechte auf alles darin anwenden?"
 
-#: src/props.rs:465
+#: src/props.rs:591
 msgid "Every folder inside gets the same permissions, owner and group, every file the same read and write permissions, owner and group. This can’t be undone."
 msgstr "Jeder enthaltene Ordner erhält dieselben Zugriffsrechte, denselben Besitzer und dieselbe Gruppe, jede Datei dieselben Lese- und Schreibrechte, denselben Besitzer und dieselbe Gruppe. Das kann nicht rückgängig gemacht werden."
 
-#: src/props.rs:467
+#: src/props.rs:593
 msgid "Every folder inside gets the same permissions and group, every file the same read and write permissions and group. This can’t be undone."
 msgstr "Jeder enthaltene Ordner erhält dieselben Zugriffsrechte und dieselbe Gruppe, jede Datei dieselben Lese- und Schreibrechte und dieselbe Gruppe. Das kann nicht rückgängig gemacht werden."
 
-#: src/props.rs:477
+#: src/props.rs:603
 msgid "Applying…"
 msgstr "Wird angewendet …"
 
-#: src/props.rs:484
+#: src/props.rs:610
 #, rust-format
 msgid "Changed {items}."
 msgstr "{items} geändert."
 
 #. TRANSLATORS: {items} and {failed} are numbers of items: "12 items".
-#: src/props.rs:486
+#: src/props.rs:612
 #, rust-format
 msgid "Changed {items}; {failed} couldn’t be changed (not yours?)."
 msgstr "{items} geändert; {failed} konnten nicht geändert werden (nicht Ihre?)."
 
-#: src/props.rs:494
+#: src/props.rs:620
 msgid "Security context:"
 msgstr "Sicherheitskontext:"
 
-#: src/props.rs:498
+#: src/props.rs:624
 msgid "You are not the owner, so you can't change these permissions."
 msgstr "Sie sind nicht der Besitzer und können diese Zugriffsrechte daher nicht ändern."
 
-#: src/props.rs:509
+#: src/props.rs:635
 #, rust-format
 msgid "Select an application to open “{name}” and other files of type “{type}”:"
 msgstr "Wählen Sie eine Anwendung, um „{name}“ und andere Dateien vom Typ „{type}“ zu öffnen:"
 
-#: src/props.rs:520
+#: src/props.rs:646
 msgid "_Set as Default"
 msgstr "Als _Vorgabe festlegen"
 
-#: src/props.rs:529
+#: src/props.rs:654
 msgid "Could not set default application"
 msgstr "Vorgabeanwendung konnte nicht festgelegt werden"
 
-#: src/props.rs:549
+#: src/props.rs:674
 msgid "No checksums are chosen: pick them in Preferences → Checksums."
 msgstr "Es sind keine Prüfsummen gewählt: Wählen Sie sie unter Einstellungen → Prüfsummen."
 
-#: src/props.rs:552
+#: src/props.rs:677
 msgid "A checksum shows whether a file is exactly the one it should be: compare it with the one its source gives. Each is worked out from the whole file when you ask for it."
 msgstr "Eine Prüfsumme zeigt, ob eine Datei genau die ist, die sie sein soll: Vergleichen Sie sie mit der, die ihre Quelle angibt. Jede wird auf Wunsch aus der ganzen Datei berechnet."
 
-#: src/props.rs:605
+#: src/props.rs:730
 msgid "Calculate"
 msgstr "Berechnen"
 
-#: src/props.rs:608
+#: src/props.rs:733
 msgid "Copy it to the clipboard"
 msgstr "In die Zwischenablage kopieren"
 
 #. TRANSLATORS: a button's name for screen readers: "Copy SHA-256".
-#: src/props.rs:613
+#: src/props.rs:738
 #, rust-format
 msgid "Copy {checksum}"
 msgstr "{checksum} kopieren"
 
-#: src/props.rs:634
+#: src/props.rs:759
 msgid "Calculate _All"
 msgstr "_Alle berechnen"
 
-#: src/props.rs:635
+#: src/props.rs:760
 msgid "Work out every checksum above that has no result yet (all of them again if each has one), reading the file only once"
 msgstr "Jede Prüfsumme oben berechnen, die noch kein Ergebnis hat (alle erneut, wenn jede eines hat), wobei die Datei nur einmal gelesen wird"
 
-#: src/props.rs:680
+#: src/props.rs:805
 #, rust-format
 msgid "{checksums}: starting…"
 msgstr "{checksums}: wird gestartet …"
 
 #. TRANSLATORS: the checksums being worked out, then how far: "SHA-256: 1.2 GB of 4 GB, 10 s left".
-#: src/props.rs:709
+#: src/props.rs:834
 #, rust-format
 msgid "{checksums}: {progress}"
 msgstr "{checksums}: {progress}"
 
-#: src/props.rs:722
+#: src/props.rs:847
 #, rust-format
 msgid "Couldn’t read the file: {error}"
 msgstr "Die Datei konnte nicht gelesen werden: {error}"
 
-#: src/props.rs:765
+#: src/props.rs:890
 msgid "_Hide This Tab"
 msgstr "Diesen Reiter _ausblenden"
 
-#: src/props.rs:827
+#: src/props.rs:952
 msgid "Reading media information…"
 msgstr "Medieninformationen werden gelesen …"
 
-#: src/props.rs:846
+#: src/props.rs:971
 #, rust-format
 msgid ""
 "mediainfo reported an error:\n"
@@ -2322,88 +2350,88 @@ msgstr ""
 "mediainfo hat einen Fehler gemeldet:\n"
 "{error}"
 
-#: src/props.rs:848
+#: src/props.rs:973
 msgid "mediainfo found no media information in this file."
 msgstr "mediainfo hat in dieser Datei keine Medieninformationen gefunden."
 
-#: src/props.rs:851
+#: src/props.rs:976
 #, rust-format
 msgid "Could not read mediainfo’s output: {error}"
 msgstr "Die Ausgabe von mediainfo konnte nicht gelesen werden: {error}"
 
-#: src/props.rs:853
+#: src/props.rs:978
 #, rust-format
 msgid "Could not run mediainfo: {error}"
 msgstr "mediainfo konnte nicht ausgeführt werden: {error}"
 
 #. TRANSLATORS: a drive's used space and its share: "12 GB (40 %)".
-#: src/props.rs:990
+#: src/props.rs:1115
 msgid "Used:"
 msgstr "Belegt:"
 
-#: src/props.rs:990
+#: src/props.rs:1115
 #, rust-format
 msgid "{size} ({percent} %)"
 msgstr "{size} ({percent} %)"
 
-#: src/props.rs:991
+#: src/props.rs:1116
 msgid "Free:"
 msgstr "Frei:"
 
-#: src/props.rs:992
+#: src/props.rs:1117
 msgid "Total:"
 msgstr "Gesamt:"
 
-#: src/props.rs:994
+#: src/props.rs:1119
 msgid "File system:"
 msgstr "Dateisystem:"
 
-#: src/props.rs:1060
+#: src/props.rs:1185
 msgid "Reading…"
 msgstr "Wird gelesen …"
 
-#: src/props.rs:1090
+#: src/props.rs:1215
 msgid "Select Custom Icon"
 msgstr "Eigenes Symbol wählen"
 
-#: src/props.rs:1092
+#: src/props.rs:1217
 msgid "_Revert"
 msgstr "_Zurücksetzen"
 
-#: src/props.rs:1095 src/sidebar.rs:858 src/thispc.rs:344
-#: src/window/menus.rs:179 src/window/menus.rs:186
+#: src/props.rs:1220 src/sidebar.rs:856 src/thispc.rs:344
+#: src/window/menus.rs:180 src/window/menus.rs:187
 msgid "_Open"
 msgstr "Ö_ffnen"
 
-#: src/props.rs:1128
+#: src/props.rs:1253
 msgid "Could not change the icon"
 msgstr "Das Symbol konnte nicht geändert werden"
 
-#: src/props.rs:1188
+#: src/props.rs:1313
 msgid "Could not change the owner"
 msgstr "Der Besitzer konnte nicht geändert werden"
 
-#: src/props.rs:1190
+#: src/props.rs:1315
 msgid "Only the administrator (root) can give an item to someone else"
 msgstr "Nur der Administrator (root) kann ein Objekt jemand anderem übertragen"
 
-#: src/props.rs:1207
+#: src/props.rs:1332
 msgid "Could not change the group"
 msgstr "Die Gruppe konnte nicht geändert werden"
 
-#: src/props.rs:1209
+#: src/props.rs:1334
 msgid "Only the owner can change the group"
 msgstr "Nur der Besitzer kann die Gruppe ändern"
 
-#: src/props.rs:1289
+#: src/props.rs:1414
 msgid "The icon theme has no emblems."
 msgstr "Das Symbolthema enthält keine Embleme."
 
-#: src/props.rs:1361
+#: src/props.rs:1487
 msgid "Could not save the note"
 msgstr "Die Notiz konnte nicht gespeichert werden"
 
-#: src/props.rs:1393
+#: src/props.rs:1520
 msgid "A note about this item, kept with it:"
 msgstr "Eine Notiz zu diesem Objekt, die bei ihm gespeichert wird:"
 
@@ -2487,48 +2515,56 @@ msgstr "1 Jahr"
 msgid "6 Months"
 msgstr "6 Monate"
 
-#: src/search.rs:114
+#: src/search.rs:119
 #, rust-format
 msgid "Search for “{text}”"
 msgstr "Suche nach „{text}“"
 
-#: src/search.rs:428
+#: src/search.rs:435
 msgid "Search results"
 msgstr "Suchergebnisse"
 
-#: src/search.rs:429
+#: src/search.rs:436
 msgid "Add a new criterion to this search"
 msgstr "Dieser Suche ein neues Kriterium hinzufügen"
 
-#: src/search.rs:432
+#: src/search.rs:439
 msgid "Perform or update the search"
 msgstr "Die Suche ausführen oder aktualisieren"
 
-#: src/search.rs:512
+#: src/search.rs:519
 msgid "Remove this criterion from the search"
 msgstr "Dieses Kriterium aus der Suche entfernen"
 
-#: src/search.rs:556
+#: src/search.rs:564
 msgid "Select folder to search in"
 msgstr "Ordner zum Durchsuchen wählen"
 
-#: src/search.rs:567
+#: src/search.rs:574
+msgid "include subfolders"
+msgstr "Unterordner einbeziehen"
+
+#: src/search.rs:576
+msgid "Also search the folders in this one, and theirs"
+msgstr "Auch in den Ordnern darin suchen, und in deren Ordnern"
+
+#: src/search.rs:589
 msgid "Tags separated by spaces. Matches files that contain ALL the tags."
 msgstr "Schlagwörter, durch Leerzeichen getrennt. Findet Dateien, die ALLE Schlagwörter enthalten."
 
-#: src/search.rs:569
+#: src/search.rs:591
 msgid "Matches files that contain the text."
 msgstr "Findet Dateien, die den Text enthalten."
 
-#: src/search.rs:613
+#: src/search.rs:635
 msgid "Any"
 msgstr "Beliebig"
 
-#: src/search.rs:619
+#: src/search.rs:641
 msgid "Other Type…"
 msgstr "Anderer Typ …"
 
-#: src/search.rs:704
+#: src/search.rs:730
 msgid "Select type"
 msgstr "Typ wählen"
 
@@ -2563,116 +2599,116 @@ msgstr "Stelle sicher, dass keine Dateien darauf in Benutzung sind und nichts do
 msgid "Only changes the name shown here; leave it empty to use the original one."
 msgstr "Ändert nur den hier angezeigten Namen; leer lassen, um den ursprünglichen zu verwenden."
 
-#: src/sidebar.rs:573
+#: src/sidebar.rs:571
 msgid "Click to show this section, drag onto another heading to move it there"
 msgstr "Klicken, um diesen Abschnitt anzuzeigen, auf eine andere Überschrift ziehen, um ihn dorthin zu verschieben"
 
-#: src/sidebar.rs:575
+#: src/sidebar.rs:573
 msgid "Click to hide this section’s entries, drag onto another heading to move it there"
 msgstr "Klicken, um die Einträge dieses Abschnitts zu verbergen, auf eine andere Überschrift ziehen, um ihn dorthin zu verschieben"
 
-#: src/sidebar.rs:652
+#: src/sidebar.rs:650
 msgid "Unmount"
 msgstr "Aushängen"
 
-#: src/sidebar.rs:653
+#: src/sidebar.rs:651
 msgid "Safely remove"
 msgstr "Sicher entfernen"
 
-#: src/sidebar.rs:654
+#: src/sidebar.rs:652
 msgid "Eject"
 msgstr "Auswerfen"
 
-#: src/sidebar.rs:766
+#: src/sidebar.rs:764
 #, rust-format
 msgid "Unable to mount “{name}”"
 msgstr "„{name}“ kann nicht eingehängt werden"
 
-#: src/sidebar.rs:812
+#: src/sidebar.rs:810
 #, rust-format
 msgid "Unable to unmount “{name}”"
 msgstr "„{name}“ kann nicht ausgehängt werden"
 
-#: src/sidebar.rs:817
+#: src/sidebar.rs:815
 #, rust-format
 msgid "“{name}” can be removed safely"
 msgstr "„{name}“ kann sicher entfernt werden"
 
-#: src/sidebar.rs:819
+#: src/sidebar.rs:817
 #, rust-format
 msgid "Unable to safely remove “{name}”"
 msgstr "„{name}“ kann nicht sicher entfernt werden"
 
-#: src/sidebar.rs:823
+#: src/sidebar.rs:821
 #, rust-format
 msgid "“{name}” was ejected"
 msgstr "„{name}“ wurde ausgeworfen"
 
-#: src/sidebar.rs:826 src/sidebar.rs:829 src/sidebar.rs:832
+#: src/sidebar.rs:824 src/sidebar.rs:827 src/sidebar.rs:830
 #, rust-format
 msgid "Unable to eject “{name}”"
 msgstr "„{name}“ kann nicht ausgeworfen werden"
 
-#: src/sidebar.rs:859 src/window/menus.rs:180
+#: src/sidebar.rs:857 src/window/menus.rs:181
 msgid "Open in New _Tab"
 msgstr "In neuem _Reiter öffnen"
 
-#: src/sidebar.rs:860 src/window/menus.rs:181
+#: src/sidebar.rs:858 src/window/menus.rs:182
 msgid "Open in New _Window"
 msgstr "In neuem _Fenster öffnen"
 
-#: src/sidebar.rs:867
+#: src/sidebar.rs:865
 msgid "_Mount"
 msgstr "_Einhängen"
 
-#: src/sidebar.rs:889 src/thispc.rs:413
+#: src/sidebar.rs:887 src/thispc.rs:413
 msgid "_Safely Remove Drive"
 msgstr "Laufwerk _sicher entfernen"
 
-#: src/sidebar.rs:894
+#: src/sidebar.rs:892
 msgid "_Check for Media"
 msgstr "Auf Datenträger _prüfen"
 
-#: src/sidebar.rs:900 src/thispc.rs:422
+#: src/sidebar.rs:898 src/thispc.rs:422
 msgid "_Format…"
 msgstr "_Formatieren…"
 
-#: src/sidebar.rs:919 src/sidebar.rs:931 src/thispc.rs:351
+#: src/sidebar.rs:917 src/sidebar.rs:929 src/thispc.rs:351
 msgid "Re_name…"
 msgstr "_Umbenennen …"
 
-#: src/sidebar.rs:944 src/window.rs:3258 src/window/menus.rs:37
-#: src/window/menus.rs:224
+#: src/sidebar.rs:942 src/window.rs:3299 src/window/menus.rs:37
+#: src/window/menus.rs:225
 msgid "_Empty Trash"
 msgstr "Papierkorb _leeren"
 
-#: src/sidebar.rs:958 src/thispc.rs:440 src/window/menus.rs:36
-#: src/window/menus.rs:221 src/window/menus.rs:258
+#: src/sidebar.rs:956 src/thispc.rs:440 src/window/menus.rs:36
+#: src/window/menus.rs:222 src/window/menus.rs:259
 msgid "_Properties"
 msgstr "_Eigenschaften"
 
-#: src/sidebar.rs:975
+#: src/sidebar.rs:973
 msgid "Rename Bookmark"
 msgstr "Lesezeichen umbenennen"
 
-#: src/sidebar.rs:1444
+#: src/sidebar.rs:1442
 #, rust-format
 msgid "{name} (not mounted)"
 msgstr "{name} (nicht eingehängt)"
 
 #. TRANSLATORS: joins the names of two programs: "udiskie and Thunar".
-#: src/sidebar.rs:1843
+#: src/sidebar.rs:1841
 msgid " and "
 msgstr " und "
 
-#: src/sidebar.rs:1850
+#: src/sidebar.rs:1848
 #, rust-format
 msgid "{names} is mounting drives too"
 msgid_plural "{names} are mounting drives too"
 msgstr[0] "{names} hängt ebenfalls Laufwerke ein"
 msgstr[1] "{names} hängen ebenfalls Laufwerke ein"
 
-#: src/sidebar.rs:1854
+#: src/sidebar.rs:1852
 #, rust-format
 msgid ""
 "It runs separately from Voyager and mounts inserted drives and media by itself, whatever Voyager’s settings are, and Voyager can’t switch it off.\n"
@@ -2703,7 +2739,7 @@ msgstr[1] ""
 msgid "Not mounted"
 msgstr "Nicht eingehängt"
 
-#: src/thispc.rs:194 src/window/prefs.rs:677
+#: src/thispc.rs:194 src/window/prefs.rs:750
 msgid "Folders"
 msgstr "Ordner"
 
@@ -2726,41 +2762,41 @@ msgid "Unable to remove “{name}”"
 msgstr "„{name}“ konnte nicht entfernt werden"
 
 #. TRANSLATORS: a time today, in strftime's notation (%H hours, %M minutes).
-#: src/util.rs:335
+#: src/util.rs:345
 msgid "Today %H:%M"
 msgstr "Heute %H:%M"
 
 #. TRANSLATORS: a time yesterday, in strftime's notation.
-#: src/util.rs:337
+#: src/util.rs:347
 msgid "Yesterday %H:%M"
 msgstr "Gestern %H:%M"
 
 #. TRANSLATORS: a date and time in strftime's notation: %-d the day,
 #. %b the month's short name, %Y the year. Order it as your language does.
-#: src/util.rs:340
+#: src/util.rs:350
 msgid "%-d %b %Y %H:%M"
 msgstr "%-d. %b %Y %H:%M"
 
 #. TRANSLATORS: a full date and time in strftime's notation: %A the
 #. weekday, %-d the day, %B the month, %Y the year.
-#: src/util.rs:405
+#: src/util.rs:415
 msgid "%A, %-d %B %Y, %H:%M:%S"
 msgstr "%A, %-d. %B %Y, %H:%M:%S"
 
 #. TRANSLATORS: the name for another item of the same name: "photo (2).jpg".
-#: src/util.rs:448
+#: src/util.rs:458
 #, rust-format
 msgid "{name} ({number}){extension}"
 msgstr "{name} ({number}){extension}"
 
 #. TRANSLATORS: the name of a copy pasted beside its original: "photo (copy).jpg".
-#: src/util.rs:460
+#: src/util.rs:470
 #, rust-format
 msgid "{name} (copy){extension}"
 msgstr "{name} (Kopie){extension}"
 
 #. TRANSLATORS: the name of a further copy: "photo (copy 2).jpg".
-#: src/util.rs:466
+#: src/util.rs:476
 #, rust-format
 msgid "{name} (copy {number}){extension}"
 msgstr "{name} (Kopie {number}){extension}"
@@ -2777,451 +2813,476 @@ msgstr "Nach _unten"
 msgid "_Reset to Default"
 msgstr "Auf _Vorgabe zurücksetzen"
 
-#: src/window.rs:439
+#: src/window.rs:458
 msgid "Go to the previous visited location (right-click for history)"
 msgstr "Zum zuvor besuchten Ort (Rechtsklick für die Chronik)"
 
-#: src/window.rs:440
+#: src/window.rs:459
 msgid "Go to the next visited location"
 msgstr "Zum nächsten besuchten Ort"
 
-#: src/window.rs:441
+#: src/window.rs:460
 msgid "Open the parent folder"
 msgstr "Den übergeordneten Ordner öffnen"
 
-#: src/window.rs:442
+#: src/window.rs:461
 msgid "Reload the current location"
 msgstr "Den aktuellen Ort neu laden"
 
-#: src/window.rs:453
+#: src/window.rs:472 src/window/prefs.rs:421
 msgid "Search"
 msgstr "Suchen"
 
-#: src/window.rs:457
+#: src/window.rs:476
 msgid "Search documents and folders by name"
 msgstr "Dokumente und Ordner nach Namen suchen"
 
-#: src/window.rs:459
+#: src/window.rs:478
 msgid "Create a new folder"
 msgstr "Neuen Ordner erstellen"
 
-#: src/window.rs:459
+#: src/window.rs:478
 msgid "New"
 msgstr "Neu"
 
-#: src/window.rs:488 src/window/menus.rs:63 src/window/menus.rs:249
+#: src/window.rs:507 src/window/menus.rs:63 src/window/menus.rs:250
 msgid "_Reversed Order"
 msgstr "_Umgekehrte Reihenfolge"
 
-#: src/window.rs:489 src/window/menus.rs:63 src/window/menus.rs:250
+#: src/window.rs:508 src/window/menus.rs:63 src/window/menus.rs:251
 msgid "_Folders Before Files"
 msgstr "_Ordner vor Dateien"
 
-#: src/window.rs:491
+#: src/window.rs:510
 msgid "Sort"
 msgstr "Sortieren"
 
-#: src/window.rs:494 src/window/menus.rs:56 src/window/menus.rs:237
+#: src/window.rs:513 src/window/menus.rs:56 src/window/menus.rs:238
 msgid "C_olumns"
 msgstr "S_palten"
 
-#: src/window.rs:494 src/window/menus.rs:56 src/window/menus.rs:237
+#: src/window.rs:513 src/window/menus.rs:56 src/window/menus.rs:238
 msgid "_Compact"
 msgstr "_Kompakt"
 
-#: src/window.rs:494 src/window/menus.rs:56 src/window/menus.rs:237
+#: src/window.rs:513 src/window/menus.rs:56 src/window/menus.rs:238
 msgid "_Icons"
 msgstr "_Symbole"
 
-#: src/window.rs:494 src/window/menus.rs:56 src/window/menus.rs:237
+#: src/window.rs:513 src/window/menus.rs:56 src/window/menus.rs:238
 msgid "_List"
 msgstr "_Liste"
 
-#: src/window.rs:499 src/window/menus.rs:67
+#: src/window.rs:518 src/window/menus.rs:67
 msgid "Normal Si_ze"
 msgstr "_Normale Größe"
 
-#: src/window.rs:499 src/window/menus.rs:67
+#: src/window.rs:518 src/window/menus.rs:67
 msgid "Zoom _In"
 msgstr "_Vergrößern"
 
-#: src/window.rs:499 src/window/menus.rs:67
+#: src/window.rs:518 src/window/menus.rs:67
 msgid "Zoom _Out"
 msgstr "Ver_kleinern"
 
-#: src/window.rs:504 src/window/menus.rs:57 src/window/menus.rs:238
+#: src/window.rs:523 src/window/menus.rs:57 src/window/menus.rs:239
 msgid "Show _Hidden Files"
 msgstr "_Verborgene Dateien anzeigen"
 
-#: src/window.rs:504 src/window/menus.rs:57 src/window/menus.rs:238
+#: src/window.rs:523 src/window/menus.rs:57 src/window/menus.rs:239
 msgid "St_atusbar"
 msgstr "S_tatusleiste"
 
-#: src/window.rs:504 src/window/menus.rs:57
+#: src/window.rs:523 src/window/menus.rs:57
 msgid "_Info Panel"
 msgstr "_Infobereich"
 
-#: src/window.rs:504 src/window/menus.rs:57 src/window/menus.rs:238
+#: src/window.rs:523 src/window/menus.rs:57 src/window/menus.rs:239
 msgid "_Side Pane"
 msgstr "Seiten_leiste"
 
-#: src/window.rs:520
+#: src/window.rs:539
 msgid "Toggle between button and text-based location bar (Ctrl+L)"
 msgstr "Zwischen Knopf- und Text-Ortsleiste umschalten (Strg+L)"
 
-#: src/window.rs:537
+#: src/window.rs:556
 msgid "Type a path or a command, e.g. ~/Documents, /etc or cmd"
 msgstr "Pfad oder Befehl eingeben, z. B. ~/Dokumente, /etc oder cmd"
 
-#: src/window.rs:544
+#: src/window.rs:563
 msgid "_Search:"
 msgstr "_Suchen:"
 
-#: src/window.rs:573
+#: src/window.rs:592
 msgid "Icon View (Ctrl+1)"
 msgstr "Symbolansicht (Strg+1)"
 
-#: src/window.rs:574
+#: src/window.rs:593
 msgid "List View (Ctrl+2)"
 msgstr "Listenansicht (Strg+2)"
 
-#: src/window.rs:575
+#: src/window.rs:594
 msgid "Compact View (Ctrl+3)"
 msgstr "Kompakte Ansicht (Strg+3)"
 
-#: src/window.rs:576
+#: src/window.rs:595
 msgid "Columns View (Ctrl+4)"
 msgstr "Spaltenansicht (Strg+4)"
 
-#: src/window.rs:605
+#: src/window.rs:624
 msgid "Split view: show a second pane"
 msgstr "Geteilte Ansicht: eine zweite Ansicht zeigen"
 
-#: src/window.rs:611
+#: src/window.rs:630
 msgid "Swap the panes: their tabs change sides (Ctrl+U)"
 msgstr "Ansichten tauschen: Ihre Reiter wechseln die Seite (Strg+U)"
 
-#: src/window.rs:615
+#: src/window.rs:634
 msgid "Swap Panes"
 msgstr "Ansichten tauschen"
 
-#: src/window.rs:627
+#: src/window.rs:646
 msgid "Info panel: the selected item's picture and details, in this folder (F11)"
 msgstr "Infobereich: Bild und Details des ausgewählten Objekts, in diesem Ordner (F11)"
 
-#: src/window.rs:633 src/window.rs:2122
+#: src/window.rs:652 src/window.rs:2150
 msgid "File operations"
 msgstr "Dateivorgänge"
 
-#: src/window.rs:653
+#: src/window.rs:672
 msgid "Open in Window"
 msgstr "In Fenster öffnen"
 
-#: src/window.rs:964 src/window/menus.rs:43
+#: src/window.rs:983 src/window/menus.rs:43
 msgid "_Undo"
 msgstr "_Rückgängig"
 
-#: src/window.rs:965 src/window/menus.rs:44
+#: src/window.rs:984 src/window/menus.rs:44
 msgid "_Redo"
 msgstr "_Wiederholen"
 
-#: src/window.rs:1162
+#: src/window.rs:1182
 msgid "This location is already bookmarked"
 msgstr "Für diesen Ort gibt es bereits ein Lesezeichen"
 
-#: src/window.rs:1619
+#: src/window.rs:1640
 #, rust-format
 msgid "Could not find “{text}”"
 msgstr "„{text}“ wurde nicht gefunden"
 
-#: src/window.rs:2123
+#: src/window.rs:2151
 #, rust-format
 msgid "{n} file operation"
 msgid_plural "{n} file operations"
 msgstr[0] "{n} Dateivorgang"
 msgstr[1] "{n} Dateivorgänge"
 
-#: src/window.rs:2324
+#: src/window.rs:2358
 msgid "Visible Columns"
 msgstr "Sichtbare Spalten"
 
-#: src/window.rs:2328
+#: src/window.rs:2362
 msgid "Choose the order of information to appear in the list view."
 msgstr "Wählen Sie die Reihenfolge der Informationen in der Listenansicht."
 
-#: src/window.rs:2908
+#: src/window.rs:2950
 #, rust-format
 msgid "Could not open with {program}"
 msgstr "Öffnen mit {program} nicht möglich"
 
-#: src/window.rs:2920
+#: src/window.rs:2962
 #, rust-format
 msgid "Do you want to run “{name}”, or display its contents?"
 msgstr "Möchten Sie „{name}“ ausführen oder seinen Inhalt anzeigen?"
 
-#: src/window.rs:2922
+#: src/window.rs:2964
 #, rust-format
 msgid "“{name}” is an executable file."
 msgstr "„{name}“ ist eine ausführbare Datei."
 
-#: src/window.rs:2925
+#: src/window.rs:2967
 msgid "Run in _Terminal"
 msgstr "Im _Terminal ausführen"
 
-#: src/window.rs:2928
+#: src/window.rs:2970
 msgid "_Display"
 msgstr "_Anzeigen"
 
-#: src/window.rs:2931
+#: src/window.rs:2973
 msgid "_Run"
 msgstr "A_usführen"
 
-#: src/window.rs:2958
+#: src/window.rs:3000
 msgid "Could not run the program"
 msgstr "Das Programm konnte nicht ausgeführt werden"
 
-#: src/window.rs:2999
+#: src/window.rs:3041
 msgid "Untitled Folder"
 msgstr "Unbenannter Ordner"
 
-#: src/window.rs:3007
+#: src/window.rs:3049
 msgid "Could not create the folder"
 msgstr "Der Ordner konnte nicht angelegt werden"
 
-#: src/window.rs:3016
+#: src/window.rs:3058
 msgid "Untitled Document"
 msgstr "Unbenanntes Dokument"
 
-#: src/window.rs:3034
+#: src/window.rs:3076
 msgid "Could not create the document"
 msgstr "Das Dokument konnte nicht angelegt werden"
 
-#: src/window.rs:3040
+#: src/window.rs:3082
 msgid "File names cannot contain “/”."
 msgstr "Dateinamen dürfen kein „/“ enthalten."
 
-#: src/window.rs:3040
+#: src/window.rs:3082
 msgid "Invalid name"
 msgstr "Ungültiger Name"
 
-#: src/window.rs:3049
+#: src/window.rs:3091
 #, rust-format
 msgid "The name “{name}” is already used in this location."
 msgstr "Der Name „{name}“ wird an diesem Ort bereits verwendet."
 
-#: src/window.rs:3050
+#: src/window.rs:3092
 msgid "Please use a different name."
 msgstr "Bitte verwenden Sie einen anderen Namen."
 
-#: src/window.rs:3062
+#: src/window.rs:3104
 #, rust-format
 msgid "Could not rename “{name}”"
 msgstr "„{name}“ konnte nicht umbenannt werden"
 
-#: src/window.rs:3086
+#: src/window.rs:3128
 msgid "There is nothing on the clipboard to paste."
 msgstr "In der Zwischenablage ist nichts zum Einfügen."
 
-#: src/window.rs:3148
+#: src/window.rs:3189
 msgid "Copy To"
 msgstr "Kopieren nach"
 
-#: src/window.rs:3148
+#: src/window.rs:3189
 msgid "Move To"
 msgstr "Verschieben nach"
 
-#: src/window.rs:3151 src/window/menus.rs:46 src/window/menus.rs:175
-#: src/window/menus.rs:197
+#: src/window.rs:3192 src/window/menus.rs:46 src/window/menus.rs:176
+#: src/window/menus.rs:198
 msgid "_Copy"
 msgstr "_Kopieren"
 
-#: src/window.rs:3151
+#: src/window.rs:3192
 msgid "_Move"
 msgstr "_Verschieben"
 
-#: src/window.rs:3154
+#: src/window.rs:3195
 msgid "C_heck the copies"
 msgstr "Die Kopien _prüfen"
 
-#: src/window.rs:3156
+#: src/window.rs:3197
 msgid "Each file moved to another drive is read back from there and compared with its original (CRC32), which is deleted only once they match. A move within one drive copies nothing, so there’s nothing to check."
 msgstr "Jede auf ein anderes Laufwerk verschobene Datei wird von dort zurückgelesen und mit ihrem Original verglichen (CRC32), das erst gelöscht wird, wenn beide übereinstimmen. Ein Verschieben innerhalb eines Laufwerks kopiert nichts, daher gibt es nichts zu prüfen."
 
-#: src/window.rs:3158
+#: src/window.rs:3199
 msgid "Each copy is read back from where it went and compared with its original (CRC32). It takes about as long again as the copy."
 msgstr "Jede Kopie wird von ihrem Ziel zurückgelesen und mit ihrem Original verglichen (CRC32). Das dauert etwa noch einmal so lange wie das Kopieren."
 
-#: src/window.rs:3194
+#: src/window.rs:3235
 #, rust-format
 msgid "“{name}” can’t be moved to the Trash. Delete it permanently?"
 msgstr "„{name}“ kann nicht in den Papierkorb verschoben werden. Endgültig löschen?"
 
-#: src/window.rs:3196
+#: src/window.rs:3237
 #, rust-format
 msgid "This item can’t be moved to the Trash. Delete it permanently?"
 msgid_plural "These {n} items can’t be moved to the Trash. Delete them permanently?"
 msgstr[0] "Dieses Objekt kann nicht in den Papierkorb verschoben werden. Endgültig löschen?"
 msgstr[1] "Diese {n} Objekte können nicht in den Papierkorb verschoben werden. Endgültig löschen?"
 
-#: src/window.rs:3198
+#: src/window.rs:3239
 msgid "This location has no trash. If you delete an item, it will be permanently lost."
 msgstr "Dieser Ort hat keinen Papierkorb. Wenn Sie ein Objekt löschen, geht es endgültig verloren."
 
-#: src/window.rs:3198 src/window.rs:3232 src/window/menus.rs:50
-#: src/window/menus.rs:210
+#: src/window.rs:3239 src/window.rs:3273 src/window/menus.rs:50
+#: src/window/menus.rs:211
 msgid "_Delete"
 msgstr "_Löschen"
 
-#: src/window.rs:3206
+#: src/window.rs:3247
 #, rust-format
 msgid "Move “{name}” to the Trash?"
 msgstr "„{name}“ in den Papierkorb verschieben?"
 
-#: src/window.rs:3208
+#: src/window.rs:3249
 #, rust-format
 msgid "Move {n} item to the Trash?"
 msgid_plural "Move {n} items to the Trash?"
 msgstr[0] "{n} Objekt in den Papierkorb verschieben?"
 msgstr[1] "{n} Objekte in den Papierkorb verschieben?"
 
-#: src/window.rs:3210
+#: src/window.rs:3251
 msgid "Move to _Trash"
 msgstr "In den _Papierkorb verschieben"
 
-#: src/window.rs:3224
+#: src/window.rs:3265
 #, rust-format
 msgid "Are you sure you want to permanently delete “{name}”?"
 msgstr "Möchten Sie „{name}“ wirklich endgültig löschen?"
 
-#: src/window.rs:3227
+#: src/window.rs:3268
 #, rust-format
 msgid "Are you sure you want to permanently delete the {n} selected item?"
 msgid_plural "Are you sure you want to permanently delete the {n} selected items?"
 msgstr[0] "Möchten Sie das {n} ausgewählte Objekt wirklich endgültig löschen?"
 msgstr[1] "Möchten Sie die {n} ausgewählten Objekte wirklich endgültig löschen?"
 
-#: src/window.rs:3232
+#: src/window.rs:3273
 msgid "If you delete an item, it will be permanently lost."
 msgstr "Wenn Sie ein Objekt löschen, geht es endgültig verloren."
 
-#: src/window.rs:3256
+#: src/window.rs:3297
 msgid "Empty all items from the Trash?"
 msgstr "Alle Objekte aus dem Papierkorb löschen?"
 
-#: src/window.rs:3257
+#: src/window.rs:3298
 msgid "All items in the Trash will be permanently deleted."
 msgstr "Alle Objekte im Papierkorb werden endgültig gelöscht."
 
-#: src/window.rs:3302
+#: src/window.rs:3343
 msgid "_Move Here"
 msgstr "Hierher _verschieben"
 
-#: src/window.rs:3303
+#: src/window.rs:3344
 msgid "_Copy Here"
 msgstr "Hierher _kopieren"
 
-#: src/window.rs:3304
+#: src/window.rs:3345
 msgid "_Link Here"
 msgstr "Hierher ver_knüpfen"
 
-#: src/window.rs:3305
+#: src/window.rs:3346
 msgid "Move and C_heck Here"
 msgstr "Hierher verschieben und _prüfen"
 
-#: src/window.rs:3306
+#: src/window.rs:3347
 msgid "Copy and Ch_eck Here"
 msgstr "Hierher kopieren und p_rüfen"
 
-#: src/window.rs:3352
+#: src/window.rs:3393
 msgid "Could not open the address"
 msgstr "Die Adresse konnte nicht geöffnet werden"
 
-#: src/window.rs:3377
+#: src/window.rs:3418
 #, rust-format
 msgid "Could not start “{text}”"
 msgstr "„{text}“ konnte nicht gestartet werden"
 
-#: src/window.rs:3396
+#: src/window.rs:3437
 msgid "Install mate-terminal or set $TERMINAL."
 msgstr "Installieren Sie mate-terminal oder setzen Sie $TERMINAL."
 
-#: src/window.rs:3396
+#: src/window.rs:3437
 msgid "No terminal found"
 msgstr "Kein Terminal gefunden"
 
-#: src/window.rs:3406
+#: src/window.rs:3447
 msgid "Could not open a terminal"
 msgstr "Es konnte kein Terminal geöffnet werden"
 
-#: src/window.rs:3427
+#: src/window.rs:3460
 msgid "Could not start the archive manager"
 msgstr "Die Archivverwaltung konnte nicht gestartet werden"
 
-#: src/window.rs:3433
+#: src/window.rs:3468
 msgid "Select Items Matching"
 msgstr "Passende Objekte auswählen"
 
-#: src/window.rs:3436
+#: src/window.rs:3471
 msgid "_Select"
 msgstr "_Auswählen"
 
-#: src/window.rs:3442
+#: src/window.rs:3477
 msgid "Pattern (e.g. *.jpg, report-??.pdf):"
 msgstr "Muster (z. B. *.jpg, bericht-??.pdf):"
 
-#: src/window.rs:3467
+#: src/window.rs:3502
 msgid "Edit Bookmarks"
 msgstr "Lesezeichen bearbeiten"
 
-#: src/window.rs:3505
+#: src/window.rs:3536
 msgid "A fast graphical file manager."
 msgstr "Ein schneller grafischer Dateimanager."
 
-#: src/window.rs:3505
+#: src/window.rs:3536
 msgid "This program comes with absolutely no warranty."
 msgstr "Für dieses Programm besteht keinerlei Garantie."
 
-#: src/window.rs:3512
+#: src/window.rs:3543
 msgid "_License"
 msgstr "_Lizenz"
 
-#: src/window.rs:3512
+#: src/window.rs:3543
 msgid "_Source Code"
 msgstr "_Quellcode"
 
-#: src/window.rs:3548 src/window/prefs.rs:891
+#: src/window.rs:3595
+msgid "Could not open the manual"
+msgstr "Das Handbuch konnte nicht geöffnet werden"
+
+#: src/window.rs:3609
+msgid "The manual isn’t installed"
+msgstr "Das Handbuch ist nicht installiert"
+
+#: src/window.rs:3611
+#, rust-format
+msgid ""
+"It wasn’t found in:\n"
+"{places}"
+msgstr ""
+"Es wurde nicht gefunden in:\n"
+"{places}"
+
+#: src/window.rs:3612
+msgid "You can read this version’s manual online instead."
+msgstr "Sie können das Handbuch dieser Version stattdessen online lesen."
+
+#: src/window.rs:3614
+msgid "Read It _Online"
+msgstr "_Online lesen"
+
+#: src/window.rs:3628 src/window/prefs.rs:964
 msgid "Keyboard Shortcuts"
 msgstr "Tastenkürzel"
 
-#: src/window.rs:3584
+#: src/window.rs:3664
 msgid "Mouse"
 msgstr "Maus"
 
-#: src/window.rs:3585
+#: src/window.rs:3665
 msgid "Middle-click a folder"
 msgstr "Mittelklick auf einen Ordner"
 
-#: src/window.rs:3586
+#: src/window.rs:3666
 msgid "Copy / Move / Ask"
 msgstr "Kopieren / Verschieben / Fragen"
 
-#: src/window.rs:3586
+#: src/window.rs:3666
 msgid "Drag with Ctrl / Shift / Alt"
 msgstr "Ziehen mit Strg / Umschalt / Alt"
 
-#: src/window.rs:3587
+#: src/window.rs:3667
 msgid "Ctrl+scroll"
 msgstr "Strg+Mausrad"
 
-#: src/window.rs:3587 src/window/prefs.rs:203
+#: src/window.rs:3667 src/window/prefs.rs:203
 msgid "Zoom"
 msgstr "Zoom"
 
-#: src/window.rs:3588
+#: src/window.rs:3668
 msgid "Back / Forward"
 msgstr "Zurück / Vor"
 
-#: src/window.rs:3588
+#: src/window.rs:3668
 msgid "Back / forward mouse buttons"
 msgstr "Maustasten zurück / vor"
 
@@ -3237,11 +3298,11 @@ msgstr "Neuer _Reiter"
 msgid "New _Window"
 msgstr "Neues _Fenster"
 
-#: src/window/menus.rs:32 src/window/menus.rs:226
+#: src/window/menus.rs:32 src/window/menus.rs:227
 msgid "Create _Folder"
 msgstr "_Ordner anlegen"
 
-#: src/window/menus.rs:33 src/window/menus.rs:228
+#: src/window/menus.rs:33 src/window/menus.rs:229
 msgid "Create _Document"
 msgstr "_Dokument anlegen"
 
@@ -3253,7 +3314,7 @@ msgstr "Mit _Server verbinden …"
 msgid "Map Network _Drive…"
 msgstr "_Netzlaufwerk verbinden…"
 
-#: src/window/menus.rs:36 src/window/menus.rs:218 src/window/menus.rs:230
+#: src/window/menus.rs:36 src/window/menus.rs:219 src/window/menus.rs:231
 msgid "Open in _Terminal"
 msgstr "Im _Terminal öffnen"
 
@@ -3289,19 +3350,19 @@ msgstr "Geschlossenen Reiter _wieder öffnen"
 msgid "_File"
 msgstr "_Datei"
 
-#: src/window/menus.rs:46 src/window/menus.rs:174 src/window/menus.rs:196
+#: src/window/menus.rs:46 src/window/menus.rs:175 src/window/menus.rs:197
 msgid "Cu_t"
 msgstr "_Ausschneiden"
 
-#: src/window/menus.rs:46 src/window/menus.rs:199
+#: src/window/menus.rs:46 src/window/menus.rs:200
 msgid "Paste _Into Folder"
 msgstr "In _Ordner einfügen"
 
-#: src/window/menus.rs:46 src/window/menus.rs:232
+#: src/window/menus.rs:46 src/window/menus.rs:233
 msgid "Paste and C_heck"
 msgstr "Einfügen und _prüfen"
 
-#: src/window/menus.rs:46 src/window/menus.rs:231
+#: src/window/menus.rs:46 src/window/menus.rs:232
 msgid "_Paste"
 msgstr "_Einfügen"
 
@@ -3309,7 +3370,7 @@ msgstr "_Einfügen"
 msgid "Select I_tems Matching…"
 msgstr "Passende Ob_jekte auswählen …"
 
-#: src/window/menus.rs:47 src/window/menus.rs:256
+#: src/window/menus.rs:47 src/window/menus.rs:257
 msgid "Select _All"
 msgstr "Alles a_uswählen"
 
@@ -3317,7 +3378,7 @@ msgstr "Alles a_uswählen"
 msgid "_Invert Selection"
 msgstr "Auswahl _umkehren"
 
-#: src/window/menus.rs:48 src/window/menus.rs:207
+#: src/window/menus.rs:48 src/window/menus.rs:208
 msgid "Copy T_o…"
 msgstr "Kopieren _nach …"
 
@@ -3325,15 +3386,15 @@ msgstr "Kopieren _nach …"
 msgid "Dup_licate"
 msgstr "_Duplizieren"
 
-#: src/window/menus.rs:48 src/window/menus.rs:202
+#: src/window/menus.rs:48 src/window/menus.rs:203
 msgid "Ma_ke Link"
 msgstr "_Verknüpfung anlegen"
 
-#: src/window/menus.rs:48 src/window/menus.rs:208
+#: src/window/menus.rs:48 src/window/menus.rs:209
 msgid "_Move To…"
 msgstr "Verschieben n_ach …"
 
-#: src/window/menus.rs:48 src/window/menus.rs:203
+#: src/window/menus.rs:48 src/window/menus.rs:204
 msgid "_Rename…"
 msgstr "_Umbenennen …"
 
@@ -3345,11 +3406,11 @@ msgstr "In andere Ansicht ko_pieren"
 msgid "Move to Other Pa_ne"
 msgstr "In andere Ansicht versc_hieben"
 
-#: src/window/menus.rs:50 src/window/menus.rs:209
+#: src/window/menus.rs:50 src/window/menus.rs:210
 msgid "Mo_ve to Trash"
 msgstr "In den Papier_korb verschieben"
 
-#: src/window/menus.rs:50 src/window/menus.rs:173
+#: src/window/menus.rs:50 src/window/menus.rs:174
 msgid "_Restore"
 msgstr "_Wiederherstellen"
 
@@ -3369,11 +3430,11 @@ msgstr "_Bearbeiten"
 msgid "Sto_p"
 msgstr "_Abbrechen"
 
-#: src/window/menus.rs:55 src/window/menus.rs:257
+#: src/window/menus.rs:55 src/window/menus.rs:258
 msgid "_Reload"
 msgstr "_Neu laden"
 
-#: src/window/menus.rs:57 src/window/menus.rs:238
+#: src/window/menus.rs:57 src/window/menus.rs:239
 msgid "E_xtra Pane"
 msgstr "_Zusätzliche Ansicht"
 
@@ -3401,7 +3462,7 @@ msgstr "_Werkzeugleiste"
 msgid "_Menu Bar"
 msgstr "_Menüleiste"
 
-#: src/window/menus.rs:64 src/window/menus.rs:252
+#: src/window/menus.rs:64 src/window/menus.rs:253
 msgid "Arrange _Items"
 msgstr "Objekte an_ordnen"
 
@@ -3413,7 +3474,7 @@ msgstr "Ansicht auf _Vorgaben zurücksetzen"
 msgid "Loc_k Toolbar"
 msgstr "Werkzeugleiste sp_erren"
 
-#: src/window/menus.rs:69 src/window/menus.rs:241
+#: src/window/menus.rs:69 src/window/menus.rs:242
 msgid "_View"
 msgstr "_Ansicht"
 
@@ -3474,63 +3535,67 @@ msgid "_Bookmarks"
 msgstr "_Lesezeichen"
 
 #: src/window/menus.rs:84
+msgid "_Manual"
+msgstr "_Handbuch"
+
+#: src/window/menus.rs:85
 msgid "_Keyboard Shortcuts"
 msgstr "_Tastenkürzel"
 
-#: src/window/menus.rs:85
+#: src/window/menus.rs:86
 msgid "_About"
 msgstr "_Info"
 
-#: src/window/menus.rs:86
+#: src/window/menus.rs:87
 msgid "_Help"
 msgstr "_Hilfe"
 
-#: src/window/menus.rs:102
+#: src/window/menus.rs:103
 msgid "_Empty Document"
 msgstr "_Leeres Dokument"
 
-#: src/window/menus.rs:142
+#: src/window/menus.rs:143
 msgid "Other _Application…"
 msgstr "Andere _Anwendung …"
 
-#: src/window/menus.rs:185
+#: src/window/menus.rs:186
 #, rust-format
 msgid "_Open With {program}"
 msgstr "Mit {program} ö_ffnen"
 
-#: src/window/menus.rs:191
+#: src/window/menus.rs:192
 msgid "Open parent location"
 msgstr "Übergeordneten Ort öffnen"
 
-#: src/window/menus.rs:194
+#: src/window/menus.rs:195
 msgid "Open Wit_h"
 msgstr "Öffnen _mit"
 
-#: src/window/menus.rs:201
+#: src/window/menus.rs:202
 msgid "D_uplicate"
 msgstr "_Duplizieren"
 
-#: src/window/menus.rs:206
+#: src/window/menus.rs:207
 msgid "Advanced Re_name…"
 msgstr "Erweitertes _Umbenennen …"
 
-#: src/window/menus.rs:206
+#: src/window/menus.rs:207
 msgid "Rename _All…"
 msgstr "_Alle umbenennen …"
 
-#: src/window/menus.rs:213
+#: src/window/menus.rs:214
 msgid "E_xtract Here"
 msgstr "Hier _entpacken"
 
-#: src/window/menus.rs:215
+#: src/window/menus.rs:216
 msgid "_Compress…"
 msgstr "_Komprimieren …"
 
-#: src/window/menus.rs:254
+#: src/window/menus.rs:255
 msgid "Add _Bookmark"
 msgstr "Lesezeichen _hinzufügen"
 
-#: src/window/menus.rs:348
+#: src/window/menus.rs:349
 #, rust-format
 msgid "Could not run “{name}”"
 msgstr "„{name}“ konnte nicht ausgeführt werden"
@@ -3551,7 +3616,7 @@ msgstr "Verhalten"
 msgid "Display"
 msgstr "Anzeige"
 
-#: src/window/prefs.rs:52 src/window/prefs.rs:619
+#: src/window/prefs.rs:52 src/window/prefs.rs:692
 msgid "List Columns"
 msgstr "Listenspalten"
 
@@ -3686,7 +3751,7 @@ msgstr "Objekte mit _einfachem Klick öffnen"
 msgid "Open new windows at _This PC, not the home folder"
 msgstr "Neue Fenster in _Dieser PC öffnen, nicht im persönlichen Ordner"
 
-#: src/window/prefs.rs:343 src/window/prefs.rs:873
+#: src/window/prefs.rs:343 src/window/prefs.rs:946
 msgid "Tabs"
 msgstr "Reiter"
 
@@ -3698,627 +3763,720 @@ msgstr "Nach dem aktuellen Reiter, der Reihe nach"
 msgid "Right after the current tab"
 msgstr "Direkt nach dem aktuellen Reiter"
 
+#: src/window/prefs.rs:350
+msgid ""
+"After the current tab, in order: a folder opened in a new tab goes right after the current tab, and the next ones after it, in the order opened, until you choose another tab; Ctrl+T adds a tab at the end.\n"
+"Right after the current tab: each new tab goes right next to it, the newest first."
+msgstr ""
+"Nach dem aktuellen Reiter, der Reihe nach: Ein in einem neuen Reiter geöffneter Ordner kommt direkt nach den aktuellen Reiter und die nächsten nach ihm, in der Reihenfolge des Öffnens, bis Sie einen anderen Reiter wählen; Strg+T fügt einen Reiter am Ende hinzu.\n"
+"Direkt nach dem aktuellen Reiter: Jeder neue Reiter kommt direkt neben ihn, der neueste zuerst."
+
 #: src/window/prefs.rs:359
 msgid "New tabs go:"
 msgstr "Neue Reiter kommen:"
 
-#: src/window/prefs.rs:360
+#: src/window/prefs.rs:362
+msgid "The folder of the last closed tab"
+msgstr "Dem Ordner des zuletzt geschlossenen Reiters"
+
+#: src/window/prefs.rs:362
+msgid "The same folder as the current tab"
+msgstr "Demselben Ordner wie der aktuelle Reiter"
+
+#: src/window/prefs.rs:362 src/window/prefs.rs:401
+msgid "This folder:"
+msgstr "Diesem Ordner:"
+
+#: src/window/prefs.rs:362 src/window/prefs.rs:401
+msgid "Your home folder"
+msgstr "Ihrem persönlichen Ordner"
+
+#: src/window/prefs.rs:365
+msgid "Select the folder for new tabs"
+msgstr "Den Ordner für neue Reiter wählen"
+
+#: src/window/prefs.rs:369
+msgid "For New Tab (Ctrl+T); a folder opened in a new tab is shown there as before"
+msgstr "Für „Neuer Reiter“ (Strg+T); ein in einem neuen Reiter geöffneter Ordner wird wie bisher dort gezeigt"
+
+#: src/window/prefs.rs:370
+msgid "New tabs open in:"
+msgstr "Neue Reiter öffnen sich in:"
+
+#: src/window/prefs.rs:371
 msgid "Split View"
 msgstr "Geteilte Ansicht"
 
-#: src/window/prefs.rs:361
+#: src/window/prefs.rs:372
 msgid "_Focus the pane under the mouse pointer"
 msgstr "Die Ansicht unter dem Mauszeiger _auswählen"
 
-#: src/window/prefs.rs:362
+#: src/window/prefs.rs:373
 msgid "With two panes open (F3), moving the pointer over a pane makes it the active one, without clicking (Shift+F3 switches this)"
 msgstr "Bei zwei offenen Ansichten (F3) wird eine Ansicht aktiv, sobald der Mauszeiger über sie fährt, ohne Klick (Umschalt+F3 schaltet dies um)"
 
-#: src/window/prefs.rs:367
+#: src/window/prefs.rs:378
 msgid "How long the pointer has to stay over a pane before it becomes the active one, so passing over it on the way elsewhere (the side pane, say) doesn't change the active pane"
 msgstr "Wie lange der Mauszeiger über einer Ansicht bleiben muss, bevor sie aktiv wird, damit das Überqueren auf dem Weg anderswohin (etwa zur Seitenleiste) die aktive Ansicht nicht ändert"
 
-#: src/window/prefs.rs:373
+#: src/window/prefs.rs:384
 msgid "After the pointer rests on it for"
 msgstr "Nachdem der Mauszeiger darauf ruht für"
 
-#: src/window/prefs.rs:377
+#: src/window/prefs.rs:388
+msgid "The pane in use"
+msgstr "Die aktuelle Ansicht"
+
+#: src/window/prefs.rs:389
+msgid "The other pane"
+msgstr "Die andere Ansicht"
+
+#: src/window/prefs.rs:398
+msgid "When closing split view, keep:"
+msgstr "Beim Schließen der geteilten Ansicht behalten:"
+
+#: src/window/prefs.rs:401
+msgid "The folder it showed when last closed"
+msgstr "Dem Ordner, den sie beim letzten Schließen zeigte"
+
+#: src/window/prefs.rs:401
+msgid "The same folder as the pane in use"
+msgstr "Demselben Ordner wie die aktuelle Ansicht"
+
+#: src/window/prefs.rs:404
+msgid "Select the folder for the extra pane"
+msgstr "Den Ordner für die zusätzliche Ansicht wählen"
+
+#: src/window/prefs.rs:408
+msgid "The extra pane opens in:"
+msgstr "Die zusätzliche Ansicht öffnet sich in:"
+
+#: src/window/prefs.rs:411
 msgid "Show file operations in their own _window"
 msgstr "Dateivorgänge in einem eigenen _Fenster anzeigen"
 
-#: src/window/prefs.rs:378
+#: src/window/prefs.rs:412
 msgid "Instead of the button in the location bar and its popup: the File Operations window opens when an operation takes a while, and closes when the last one is done"
 msgstr "Statt des Knopfs in der Ortsleiste und seines Aufklappfensters: Das Fenster „Dateivorgänge“ öffnet sich, wenn ein Vorgang eine Weile dauert, und schließt sich, wenn der letzte fertig ist"
 
-#: src/window/prefs.rs:385
+#: src/window/prefs.rs:419
 msgid "Ask before moving files to the T_rash"
 msgstr "Vor dem Verschieben in den _Papierkorb nachfragen"
 
-#: src/window/prefs.rs:387
+#: src/window/prefs.rs:423
+msgid "_Include subfolders"
+msgstr "_Unterordner einbeziehen"
+
+#: src/window/prefs.rs:424
+msgid "A new search (Ctrl+F) also looks in the folders inside the open one, and in theirs. Each search can change it above its results: “include subfolders”."
+msgstr "Eine neue Suche (Strg+F) sucht auch in den Ordnern im offenen Ordner und in deren Ordnern. Jede Suche kann das über ihren Ergebnissen ändern: „Unterordner einbeziehen“."
+
+#: src/window/prefs.rs:433
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: src/window/prefs.rs:442 src/window/prefs.rs:1967
+#, rust-format
+msgid "{name} (not installed)"
+msgstr "{name} (nicht installiert)"
+
+#: src/window/prefs.rs:453
+msgid "Archive manager:"
+msgstr "Archivverwaltung:"
+
+#: src/window/prefs.rs:455
+msgid "For Extract Here and Compress. Automatic: the one set as the application for archives, else the first one installed."
+msgstr "Für Hier entpacken und Komprimieren. Automatisch: die als Anwendung für Archive eingestellte, sonst die erste installierte."
+
+#: src/window/prefs.rs:457
+msgid "For Extract Here and Compress, none is installed: Engrampa, File Roller, Xarchiver or Ark."
+msgstr "Für Hier entpacken und Komprimieren ist keine installiert: Engrampa, File Roller, Xarchiver oder Ark."
+
+#: src/window/prefs.rs:460
 msgid "Other Programs"
 msgstr "Andere Programme"
 
-#: src/window/prefs.rs:388
+#: src/window/prefs.rs:461
 msgid "Open folders when other programs _ask, also when Voyager isn't running"
 msgstr "Ordner öffnen, wenn andere Programme danach _fragen, auch wenn Voyager nicht läuft"
 
-#: src/window/prefs.rs:389
+#: src/window/prefs.rs:462
 msgid "“Show in folder” in web browsers, download lists and the like opens Voyager, with the file selected. While Voyager runs it does this anyway, unless another file manager that does it was there first; this lets programs start Voyager for it too."
 msgstr "„Im Ordner anzeigen“ in Webbrowsern, Download-Listen und Ähnlichem öffnet Voyager mit ausgewählter Datei. Solange Voyager läuft, geschieht das ohnehin, außer ein anderer Dateimanager, der das tut, war zuerst da; damit können Programme Voyager dafür auch starten."
 
-#: src/window/prefs.rs:395
+#: src/window/prefs.rs:468
 msgid "Could not change it"
 msgstr "Das konnte nicht geändert werden"
 
-#: src/window/prefs.rs:401
+#: src/window/prefs.rs:474
 msgid "Scrolling"
 msgstr "Rollen"
 
-#: src/window/prefs.rs:403
+#: src/window/prefs.rs:476
 msgid "_Middle-click on empty space (or an item in the list view) to autoscroll"
 msgstr "_Mittelklick auf eine freie Fläche (oder ein Objekt in der Listenansicht) rollt automatisch"
 
-#: src/window/prefs.rs:404
+#: src/window/prefs.rs:477
 msgid "A marker appears where you clicked and the view scrolls towards the pointer, faster the further away it is. Click, press a key or use the wheel to stop (after dragging with the button held, letting go stops it). In the list view this works on files and folders too, if the list can scroll; otherwise, or with Shift, a middle-click opens them there (a folder in a new tab)."
 msgstr "An der angeklickten Stelle erscheint eine Markierung, und die Ansicht rollt in Richtung des Mauszeigers, umso schneller, je weiter er entfernt ist. Klicken, eine Taste drücken oder das Mausrad benutzen hält an (nach dem Ziehen mit gedrückter Taste hält das Loslassen an). In der Listenansicht funktioniert das auch auf Dateien und Ordnern, wenn die Liste rollen kann; sonst, oder mit Umschalt, öffnet ein Mittelklick sie dort (einen Ordner in einem neuen Reiter)."
 
-#: src/window/prefs.rs:417
+#: src/window/prefs.rs:490
 msgid "Font"
 msgstr "Schriftart"
 
-#: src/window/prefs.rs:431
+#: src/window/prefs.rs:504
 msgid "Use the system font"
 msgstr "Systemschriftart verwenden"
 
-#: src/window/prefs.rs:442
+#: src/window/prefs.rs:515
 msgid "Font:"
 msgstr "Schriftart:"
 
-#: src/window/prefs.rs:443
+#: src/window/prefs.rs:516
 msgid "Language"
 msgstr "Sprache"
 
-#: src/window/prefs.rs:446
+#: src/window/prefs.rs:519
 msgid "System default"
 msgstr "Systemvorgabe"
 
-#: src/window/prefs.rs:454
+#: src/window/prefs.rs:527
 msgid "Applies the next time Voyager starts."
 msgstr "Gilt beim nächsten Start von Voyager."
 
-#: src/window/prefs.rs:466
+#: src/window/prefs.rs:539
 msgid "Language:"
 msgstr "Sprache:"
 
-#: src/window/prefs.rs:469
+#: src/window/prefs.rs:542
 msgid "Show _hidden and backup files"
 msgstr "_Verborgene Dateien und Sicherungsdateien anzeigen"
 
-#: src/window/prefs.rs:472
+#: src/window/prefs.rs:545
 msgid "_List view"
 msgstr "_Listenansicht"
 
-#: src/window/prefs.rs:474
+#: src/window/prefs.rs:547
 msgid "_Bulk rename list"
 msgstr "Liste beim _Umbenennen mehrerer Dateien"
 
-#: src/window/prefs.rs:475
+#: src/window/prefs.rs:548
 msgid "Shade every second row of the file list in the Rename All… window (applies the next time it opens)"
 msgstr "Jede zweite Zeile der Dateiliste im Fenster „Alle umbenennen …“ schattieren (gilt beim nächsten Öffnen)"
 
-#: src/window/prefs.rs:480
+#: src/window/prefs.rs:553
 msgid "Alternating row colors:"
 msgstr "Abwechselnde Zeilenfarben:"
 
-#: src/window/prefs.rs:482
+#: src/window/prefs.rs:555
 msgid "Show file sizes in _IEC units (KiB, MiB, GiB)"
 msgstr "Dateigrößen in _IEC-Einheiten anzeigen (KiB, MiB, GiB)"
 
-#: src/window/prefs.rs:483
+#: src/window/prefs.rs:556
 msgid "Sizes in powers of 1024 (1 KiB = 1024 bytes) instead of powers of 1000 (1 kB = 1000 bytes)"
 msgstr "Größen in Potenzen von 1024 (1 KiB = 1024 Bytes) statt in Potenzen von 1000 (1 kB = 1000 Bytes)"
 
-#: src/window/prefs.rs:496
+#: src/window/prefs.rs:569
 msgid "ISO"
 msgstr "ISO"
 
-#: src/window/prefs.rs:496
+#: src/window/prefs.rs:569
 msgid "Informal"
 msgstr "Umgangssprachlich"
 
-#: src/window/prefs.rs:496
+#: src/window/prefs.rs:569
 msgid "Your language’s"
 msgstr "Die Ihrer Sprache"
 
 #. TRANSLATORS: a date format's name and how a date looks with it.
-#: src/window/prefs.rs:499
+#: src/window/prefs.rs:572
 #, rust-format
 msgid "{format}: {example}"
 msgstr "{format}: {example}"
 
-#: src/window/prefs.rs:511
+#: src/window/prefs.rs:584
 msgid "Dates:"
 msgstr "Datumsangaben:"
 
-#: src/window/prefs.rs:512
+#: src/window/prefs.rs:585
 msgid "Icon Captions"
 msgstr "Symbolbeschriftungen"
 
-#: src/window/prefs.rs:513
+#: src/window/prefs.rs:586
 msgid "What shows under the names in the icon view. More of it shows as you zoom in."
 msgstr "Was in der Symbolansicht unter den Namen steht. Beim Vergrößern wird mehr davon angezeigt."
 
-#: src/window/prefs.rs:518
+#: src/window/prefs.rs:591
 msgid "First:"
 msgstr "Erste:"
 
-#: src/window/prefs.rs:518
+#: src/window/prefs.rs:591
 msgid "Second:"
 msgstr "Zweite:"
 
-#: src/window/prefs.rs:518
+#: src/window/prefs.rs:591
 msgid "Third:"
 msgstr "Dritte:"
 
-#: src/window/prefs.rs:520
+#: src/window/prefs.rs:593
 msgid "None"
 msgstr "Keine"
 
-#: src/window/prefs.rs:538
+#: src/window/prefs.rs:611
 msgid "Window"
 msgstr "Fenster"
 
-#: src/window/prefs.rs:539
+#: src/window/prefs.rs:612
 msgid "Show the side _pane"
 msgstr "_Seitenleiste anzeigen"
 
-#: src/window/prefs.rs:542
+#: src/window/prefs.rs:615
 msgid "Show the _main toolbar"
 msgstr "_Werkzeugleiste anzeigen"
 
-#: src/window/prefs.rs:545
+#: src/window/prefs.rs:618
 msgid "Show the l_ocation bar"
 msgstr "_Ortsleiste anzeigen"
 
-#: src/window/prefs.rs:546
+#: src/window/prefs.rs:619
 msgid "Hidden, it still shows while you type a location (Ctrl+L) or search (Ctrl+F)"
 msgstr "Verborgen erscheint sie trotzdem, während Sie einen Ort eingeben (Strg+L) oder suchen (Strg+F)"
 
-#: src/window/prefs.rs:549
+#: src/window/prefs.rs:622
 msgid "Show the status_bar"
 msgstr "S_tatusleiste anzeigen"
 
-#: src/window/prefs.rs:553
+#: src/window/prefs.rs:626
 msgid "Say how many items are _hidden"
 msgstr "Anzahl der _verborgenen Objekte nennen"
 
-#: src/window/prefs.rs:554
+#: src/window/prefs.rs:627
 msgid "The status bar adds how many items of the folder are hidden, as in “12 items (3 hidden)”"
 msgstr "Die Statusleiste nennt zusätzlich, wie viele Objekte des Ordners verborgen sind, wie in „12 Objekte (3 verborgen)“"
 
-#: src/window/prefs.rs:570
+#: src/window/prefs.rs:643
 msgid "Always show the _tab bar"
 msgstr "_Reiterleiste immer anzeigen"
 
-#: src/window/prefs.rs:571
+#: src/window/prefs.rs:644
 msgid "Also show it when a window has only one tab, so that tab can be dragged to another window or out into a new one"
 msgstr "Die Reiterleiste auch zeigen, wenn ein Fenster nur einen Reiter hat, damit dieser in ein anderes Fenster oder heraus in ein neues gezogen werden kann"
 
-#: src/window/prefs.rs:578
+#: src/window/prefs.rs:651
 msgid "Show te_xt on toolbar buttons"
 msgstr "Te_xt auf Knöpfen der Werkzeugleiste anzeigen"
 
-#: src/window/prefs.rs:579
+#: src/window/prefs.rs:652
 msgid "The Back and Forward buttons show their name next to the icon"
 msgstr "Die Knöpfe „Zurück“ und „Vor“ zeigen ihren Namen neben dem Symbol"
 
-#: src/window/prefs.rs:591
+#: src/window/prefs.rs:664
 msgid "Location Bar"
 msgstr "Ortsleiste"
 
-#: src/window/prefs.rs:593
+#: src/window/prefs.rs:666
 msgid "Always show the _location as text"
 msgstr "Den _Ort immer als Text anzeigen"
 
-#: src/window/prefs.rs:594
+#: src/window/prefs.rs:667
 msgid "Show the folder's path as editable text instead of buttons for each folder"
 msgstr "Den Pfad des Ordners als bearbeitbaren Text statt als Knöpfe für jeden Ordner anzeigen"
 
-#: src/window/prefs.rs:603
+#: src/window/prefs.rs:676
 msgid "Zoom in, zoom out and the zoom level"
 msgstr "Vergrößern, Verkleinern und die Zoomstufe"
 
-#: src/window/prefs.rs:603
+#: src/window/prefs.rs:676
 msgid "_Zoom"
 msgstr "_Zoom"
 
-#: src/window/prefs.rs:604
+#: src/window/prefs.rs:677
 msgid "Icon, list and compact view"
 msgstr "Symbol-, Listen- und kompakte Ansicht"
 
-#: src/window/prefs.rs:604
+#: src/window/prefs.rs:677
 msgid "Vi_ew"
 msgstr "_Ansicht"
 
-#: src/window/prefs.rs:605
+#: src/window/prefs.rs:678
 msgid "Show or hide the extra pane (F3)"
 msgstr "Die zusätzliche Ansicht zeigen oder verbergen (F3)"
 
-#: src/window/prefs.rs:605
+#: src/window/prefs.rs:678
 msgid "_Split view"
 msgstr "_Geteilte Ansicht"
 
-#: src/window/prefs.rs:607
+#: src/window/prefs.rs:680
 msgid "S_wap panes"
 msgstr "Ansichten _tauschen"
 
-#: src/window/prefs.rs:607
+#: src/window/prefs.rs:680
 msgid "Swap the two sides of split view (Ctrl+U); shown in split view"
 msgstr "Die beiden Seiten der geteilten Ansicht tauschen (Strg+U); erscheint in der geteilten Ansicht"
 
-#: src/window/prefs.rs:610
+#: src/window/prefs.rs:683
 msgid "Show or hide the info panel in the folder you're in (F11)"
 msgstr "Den Infobereich im aktuellen Ordner zeigen oder verbergen (F11)"
 
-#: src/window/prefs.rs:610
+#: src/window/prefs.rs:683
 msgid "_Info panel"
 msgstr "_Infobereich"
 
-#: src/window/prefs.rs:611
+#: src/window/prefs.rs:684
 msgid "Buttons:"
 msgstr "Knöpfe:"
 
-#: src/window/prefs.rs:620
+#: src/window/prefs.rs:693
 msgid "Choose the order of information to appear in the list view. Columns can also be dragged to another place, and a right click on the column headers shows or hides them."
 msgstr "Wählen Sie die Reihenfolge der Informationen in der Listenansicht. Spalten lassen sich auch an eine andere Stelle ziehen, und ein Rechtsklick auf die Spaltenköpfe zeigt oder verbirgt sie."
 
-#: src/window/prefs.rs:637
+#: src/window/prefs.rs:710
 msgid "Always"
 msgstr "Immer"
 
-#: src/window/prefs.rs:637
+#: src/window/prefs.rs:710
 msgid "Local files only"
 msgstr "Nur lokale Dateien"
 
-#: src/window/prefs.rs:637
+#: src/window/prefs.rs:710
 msgid "Never"
 msgstr "Nie"
 
-#: src/window/prefs.rs:650
+#: src/window/prefs.rs:723
 msgid "Local files: those on this computer’s drives, network shares the system mounts included; not places opened through GVfs (smb://, sftp://, phones), which can be slow"
 msgstr "Lokale Dateien: die auf den Laufwerken dieses Rechners, einschließlich vom System eingehängter Netzwerkfreigaben; nicht über GVfs geöffnete Orte (smb://, sftp://, Telefone), die langsam sein können"
 
 #. TRANSLATORS: a setting's explanation, then what “local files” are.
-#: src/window/prefs.rs:652
+#: src/window/prefs.rs:725
 #, rust-format
 msgid "{text} {local_files}"
 msgstr "{text} {local_files}"
 
-#: src/window/prefs.rs:653
+#: src/window/prefs.rs:726
 msgid "Text Files"
 msgstr "Textdateien"
 
-#: src/window/prefs.rs:654
+#: src/window/prefs.rs:727
 msgid "At bigger icon sizes a text file’s icon shows its first lines."
 msgstr "Bei größeren Symbolen zeigt das Symbol einer Textdatei ihre ersten Zeilen."
 
-#: src/window/prefs.rs:654
+#: src/window/prefs.rs:727
 msgid "Show text in icons:"
 msgstr "Text in Symbolen zeigen:"
 
-#: src/window/prefs.rs:655
+#: src/window/prefs.rs:728
 msgid "Other Previewable Files"
 msgstr "Andere Dateien mit Vorschau"
 
-#: src/window/prefs.rs:656
+#: src/window/prefs.rs:729
 msgid "Images get thumbnails built in; other file types through the custom thumbnailers below, or the ones installed on the system."
 msgstr "Bilder erhalten Vorschaubilder eingebaut; andere Dateitypen über die eigenen Vorschauerzeuger unten oder die auf dem System installierten."
 
-#: src/window/prefs.rs:656
+#: src/window/prefs.rs:729
 msgid "Show thumbnails:"
 msgstr "Vorschaubilder zeigen:"
 
-#: src/window/prefs.rs:666
+#: src/window/prefs.rs:739
 msgid "Bigger images get no thumbnail: decoding them takes long. Other files' thumbnailers decide for themselves."
 msgstr "Größere Bilder erhalten kein Vorschaubild: Das Dekodieren dauert lange. Die Vorschauerzeuger anderer Dateien entscheiden selbst."
 
-#: src/window/prefs.rs:673
+#: src/window/prefs.rs:746
 msgid "Only for files smaller than:"
 msgstr "Nur für Dateien kleiner als:"
 
-#: src/window/prefs.rs:678
+#: src/window/prefs.rs:751
 msgid "A folder’s size is how many items it has."
 msgstr "Die Größe eines Ordners ist die Anzahl seiner Objekte."
 
-#: src/window/prefs.rs:678
+#: src/window/prefs.rs:751
 msgid "Count number of items:"
 msgstr "Anzahl der Objekte zählen:"
 
-#: src/window/prefs.rs:681
+#: src/window/prefs.rs:754
 msgid "Show a _Media Info tab in file properties"
 msgstr "Einen Reiter „_Medieninfo“ in den Dateieigenschaften anzeigen"
 
-#: src/window/prefs.rs:682
+#: src/window/prefs.rs:755
 msgid "Shows what the mediainfo program reports about a file: codecs, resolution, duration, bit rate and more"
 msgstr "Zeigt, was das Programm mediainfo über eine Datei meldet: Codecs, Auflösung, Dauer, Bitrate und mehr"
 
-#: src/window/prefs.rs:689
+#: src/window/prefs.rs:762
 msgid "For:"
 msgstr "Für:"
 
-#: src/window/prefs.rs:691
+#: src/window/prefs.rs:764
 msgid "_Videos"
 msgstr "_Videos"
 
-#: src/window/prefs.rs:692
+#: src/window/prefs.rs:765
 msgid "_Audio"
 msgstr "_Audio"
 
-#: src/window/prefs.rs:693
+#: src/window/prefs.rs:766
 msgid "_Images"
 msgstr "_Bilder"
 
-#: src/window/prefs.rs:694
+#: src/window/prefs.rs:767
 msgid "_Other files"
 msgstr "_Andere Dateien"
 
-#: src/window/prefs.rs:706
+#: src/window/prefs.rs:779
 msgid "Install mediainfo to use this: the tab shows codecs, resolution, duration, bit rate and more."
 msgstr "Installieren Sie mediainfo, um dies zu nutzen: Der Reiter zeigt Codecs, Auflösung, Dauer, Bitrate und mehr."
 
-#: src/window/prefs.rs:709
+#: src/window/prefs.rs:782
 msgid "Info Panel"
 msgstr "Infobereich"
 
-#: src/window/prefs.rs:710
+#: src/window/prefs.rs:783
 msgid "Beside the files (View → Info Panel, F11, or its toolbar button), in the folders where you turn it on. It shows the selected item: a folder's cover picture, an image, or a file's thumbnail. Only local folders are searched for covers."
 msgstr "Neben den Dateien (Ansicht → Infobereich, F11 oder sein Knopf in der Werkzeugleiste), in den Ordnern, in denen Sie ihn einschalten. Er zeigt das ausgewählte Objekt: das Titelbild eines Ordners, ein Bild oder das Vorschaubild einer Datei. Nur lokale Ordner werden nach Titelbildern durchsucht."
 
-#: src/window/prefs.rs:715
+#: src/window/prefs.rs:788
 msgid "File names to use as a folder's cover, separated by semicolons, in order of preference. Upper and lower case don't matter."
 msgstr "Dateinamen, die als Titelbild eines Ordners dienen, durch Semikolons getrennt, in der Reihenfolge des Vorzugs. Groß- und Kleinschreibung spielen keine Rolle."
 
-#: src/window/prefs.rs:732
+#: src/window/prefs.rs:805
 msgid "Cover file names:"
 msgstr "Dateinamen für Titelbilder:"
 
-#: src/window/prefs.rs:747
+#: src/window/prefs.rs:820
 msgid "Hide the panel"
 msgstr "Den Bereich verbergen"
 
-#: src/window/prefs.rs:747
+#: src/window/prefs.rs:820
 msgid "Keep showing the last item"
 msgstr "Weiter das letzte Objekt zeigen"
 
-#: src/window/prefs.rs:747
+#: src/window/prefs.rs:820
 msgid "Show the open folder"
 msgstr "Den offenen Ordner zeigen"
 
-#: src/window/prefs.rs:747
+#: src/window/prefs.rs:820
 msgid "Show their number and total size"
 msgstr "Ihre Anzahl und Gesamtgröße zeigen"
 
-#: src/window/prefs.rs:748
+#: src/window/prefs.rs:821
 msgid "With several items selected:"
 msgstr "Bei mehreren ausgewählten Objekten:"
 
-#: src/window/prefs.rs:749
+#: src/window/prefs.rs:822
 msgid "Show its icon and the details"
 msgstr "Sein Symbol und die Details zeigen"
 
-#: src/window/prefs.rs:749
+#: src/window/prefs.rs:822
 msgid "Show nothing"
 msgstr "Nichts zeigen"
 
-#: src/window/prefs.rs:750
+#: src/window/prefs.rs:823
 msgid "Folders without a cover:"
 msgstr "Ordner ohne Titelbild:"
 
-#: src/window/prefs.rs:751
+#: src/window/prefs.rs:824
 msgid "Show the _details (type, size, date, …)"
 msgstr "Die _Details anzeigen (Typ, Größe, Datum …)"
 
-#: src/window/prefs.rs:760
+#: src/window/prefs.rs:833
 msgid "Computer Entries"
 msgstr "Einträge unter „Rechner“"
 
-#: src/window/prefs.rs:761
+#: src/window/prefs.rs:834
 msgid "Unchecked entries are hidden. Drag an entry by its handle, or select it and use the arrows, to move it; they can also be dragged in the side pane itself."
 msgstr "Nicht angehakte Einträge sind verborgen. Ziehen Sie einen Eintrag an seinem Griff oder wählen Sie ihn aus und nutzen Sie die Pfeile, um ihn zu verschieben; sie lassen sich auch direkt in der Seitenleiste ziehen."
 
-#: src/window/prefs.rs:771
+#: src/window/prefs.rs:844
 msgid "Appearance"
 msgstr "Erscheinungsbild"
 
-#: src/window/prefs.rs:772
+#: src/window/prefs.rs:845
 msgid "Custom _row height:"
 msgstr "Eigene _Zeilenhöhe:"
 
-#: src/window/prefs.rs:804
+#: src/window/prefs.rs:877
 msgid "Removable Media"
 msgstr "Wechseldatenträger"
 
-#: src/window/prefs.rs:805
+#: src/window/prefs.rs:878
 msgid "Mount drives and media when they're _inserted"
 msgstr "Laufwerke und Datenträger beim _Einlegen einhängen"
 
-#: src/window/prefs.rs:807
+#: src/window/prefs.rs:880
 #, rust-format
 msgid "Flash drives, memory cards, discs… are mounted right away. This is {desktop}’s own setting: changing it here changes it there too. Turned off, they’re mounted when you click them in the side pane."
 msgstr "USB-Sticks, Speicherkarten, Discs … werden sofort eingehängt. Dies ist eine Einstellung von {desktop}: Eine Änderung hier ändert sie auch dort. Ausgeschaltet werden sie eingehängt, wenn Sie sie in der Seitenleiste anklicken."
 
-#: src/window/prefs.rs:808
+#: src/window/prefs.rs:881
 msgid "Flash drives, memory cards, discs… inserted while Voyager runs are mounted right away. Turned off, they’re mounted when you click them in the side pane."
 msgstr "USB-Sticks, Speicherkarten, Discs …, die eingelegt werden, während Voyager läuft, werden sofort eingehängt. Ausgeschaltet werden sie eingehängt, wenn Sie sie in der Seitenleiste anklicken."
 
-#: src/window/prefs.rs:822
+#: src/window/prefs.rs:895
 msgid "The eject button only _unmounts"
 msgstr "Der Auswurfknopf hängt nur _aus"
 
-#: src/window/prefs.rs:823
+#: src/window/prefs.rs:896
 msgid "Clicking the button next to a drive in the side pane unmounts it, but doesn't eject it or power it off (the drive stays in the list, ready to be mounted again)"
 msgstr "Ein Klick auf den Knopf neben einem Laufwerk in der Seitenleiste hängt es aus, wirft es aber nicht aus und schaltet es nicht ab (das Laufwerk bleibt in der Liste, bereit zum erneuten Einhängen)"
 
-#: src/window/prefs.rs:842
+#: src/window/prefs.rs:915
 msgid "Context Menu Entries"
 msgstr "Einträge im Kontextmenü"
 
-#: src/window/prefs.rs:843
+#: src/window/prefs.rs:916
 msgid "Drag an entry by its handle, or select it and use the arrows, to move it. Unchecked entries are hidden. Entries that don't apply are left out of the menu (Restore outside the Trash, say)."
 msgstr "Ziehen Sie einen Eintrag an seinem Griff oder wählen Sie ihn aus und nutzen Sie die Pfeile, um ihn zu verschieben. Nicht angehakte Einträge sind verborgen. Einträge, die nicht zutreffen, fehlen im Menü (etwa „Wiederherstellen“ außerhalb des Papierkorbs)."
 
-#: src/window/prefs.rs:848
+#: src/window/prefs.rs:921
 msgid "Files and Folders"
 msgstr "Dateien und Ordner"
 
-#: src/window/prefs.rs:849
+#: src/window/prefs.rs:922
 msgid "A Folder’s Empty Space"
 msgstr "Freie Fläche eines Ordners"
 
-#: src/window/prefs.rs:862
+#: src/window/prefs.rs:935
 msgid "Custom Actions in the Context Menu"
 msgstr "Eigene Aktionen im Kontextmenü"
 
-#: src/window/prefs.rs:874
+#: src/window/prefs.rs:947
 msgid "Unchecked tabs aren't shown in the Properties window. Drag a tab by its handle, or select it and use the arrows, to move it; dragging the tabs in the Properties window moves them here too."
 msgstr "Nicht angehakte Reiter werden im Eigenschaften-Fenster nicht angezeigt. Ziehen Sie einen Reiter an seinem Griff oder wählen Sie ihn aus und nutzen Sie die Pfeile, um ihn zu verschieben; wenn Sie die Reiter im Eigenschaften-Fenster ziehen, ändert sich die Reihenfolge auch hier."
 
-#: src/window/prefs.rs:880
+#: src/window/prefs.rs:953
 msgid "Unchecked ones aren't offered. Drag one by its handle, or select it and use the arrows, to move it."
 msgstr "Nicht angehakte werden nicht angeboten. Ziehen Sie eine an ihrem Griff oder wählen Sie sie aus und nutzen Sie die Pfeile, um sie zu verschieben."
 
-#: src/window/prefs.rs:1042
+#: src/window/prefs.rs:1115
 msgid "_Save"
 msgstr "_Speichern"
 
-#: src/window/prefs.rs:1083 src/window/prefs.rs:1929
+#: src/window/prefs.rs:1218 src/window/prefs.rs:2057
 msgid "Move up"
 msgstr "Nach oben"
 
-#: src/window/prefs.rs:1085 src/window/prefs.rs:1931
+#: src/window/prefs.rs:1220 src/window/prefs.rs:2059
 msgid "Move down"
 msgstr "Nach unten"
 
-#: src/window/prefs.rs:1129
+#: src/window/prefs.rs:1264
 msgid "Drag to move"
 msgstr "Zum Verschieben ziehen"
 
-#: src/window/prefs.rs:1269
+#: src/window/prefs.rs:1404
 msgid "Separator"
 msgstr "Trennlinie"
 
-#: src/window/prefs.rs:1285
+#: src/window/prefs.rs:1420
 msgid "custom action"
 msgstr "eigene Aktion"
 
-#: src/window/prefs.rs:1305
+#: src/window/prefs.rs:1440
 msgid "Add _Separator"
 msgstr "_Trennlinie hinzufügen"
 
-#: src/window/prefs.rs:1306
+#: src/window/prefs.rs:1441
 msgid "Add a separator below the selected entry"
 msgstr "Eine Trennlinie unter dem ausgewählten Eintrag hinzufügen"
 
-#: src/window/prefs.rs:1307
+#: src/window/prefs.rs:1442
 msgid "Re_move Separator"
 msgstr "Trennlinie _entfernen"
 
-#: src/window/prefs.rs:1309 src/window/prefs.rs:1424 src/window/prefs.rs:1457
+#: src/window/prefs.rs:1444 src/window/prefs.rs:1559 src/window/prefs.rs:1592
 msgid "Reset _Order"
 msgstr "_Reihenfolge zurücksetzen"
 
-#: src/window/prefs.rs:1310
+#: src/window/prefs.rs:1445
 msgid "Put every entry back in its original place (which entries are hidden stays as it is)"
 msgstr "Jeden Eintrag an seinen ursprünglichen Platz zurücksetzen (welche Einträge verborgen sind, bleibt, wie es ist)"
 
-#: src/window/prefs.rs:1351
+#: src/window/prefs.rs:1486
 msgid "View submenu:"
 msgstr "Untermenü „Ansicht“:"
 
-#: src/window/prefs.rs:1425
+#: src/window/prefs.rs:1560
 msgid "Put every entry back in its usual place (which entries are hidden stays as it is)"
 msgstr "Jeden Eintrag an seinen üblichen Platz zurücksetzen (welche Einträge verborgen sind, bleibt, wie es ist)"
 
-#: src/window/prefs.rs:1458
+#: src/window/prefs.rs:1593
 msgid "Put every checksum back in its usual place (which are offered stays as it is)"
 msgstr "Jede Prüfsumme an ihren üblichen Platz zurücksetzen (welche angeboten werden, bleibt, wie es ist)"
 
-#: src/window/prefs.rs:1484
+#: src/window/prefs.rs:1618
 msgid "Always shown, so the window has a tab"
 msgstr "Immer angezeigt, damit das Fenster einen Reiter hat"
 
-#: src/window/prefs.rs:1501
+#: src/window/prefs.rs:1635
 msgid "Reset O_rder"
 msgstr "Reihen_folge zurücksetzen"
 
-#: src/window/prefs.rs:1502
+#: src/window/prefs.rs:1636
 msgid "Put every tab back in its usual place (which are shown stays as it is)"
 msgstr "Jeden Reiter an seinen üblichen Platz zurücksetzen (welche angezeigt werden, bleibt, wie es ist)"
 
-#: src/window/prefs.rs:1583
+#: src/window/prefs.rs:1714
 msgid "Drag to reorder. Double-click a name to rename it."
 msgstr "Zum Umordnen ziehen. Einen Namen doppelklicken, um ihn umzubenennen."
 
-#: src/window/prefs.rs:1586 src/window/prefs.rs:1925
+#: src/window/prefs.rs:1717 src/window/prefs.rs:2053
 msgid "_Add…"
 msgstr "_Hinzufügen …"
 
-#: src/window/prefs.rs:1660
+#: src/window/prefs.rs:1790
 msgid "Action"
 msgstr "Aktion"
 
-#: src/window/prefs.rs:1660
+#: src/window/prefs.rs:1790
 msgid "Shortcut"
 msgstr "Tastenkürzel"
 
-#: src/window/prefs.rs:1709
+#: src/window/prefs.rs:1839
 #, rust-format
 msgid "“{shortcut}” is already the shortcut for “{action}”"
 msgstr "„{shortcut}“ ist bereits das Tastenkürzel für „{action}“"
 
-#: src/window/prefs.rs:1711
+#: src/window/prefs.rs:1841
 #, rust-format
 msgid "Use it for “{action}” instead? “{other}” will no longer have it."
 msgstr "Stattdessen für „{action}“ verwenden? „{other}“ hat es dann nicht mehr."
 
-#: src/window/prefs.rs:1713
+#: src/window/prefs.rs:1843
 msgid "_Reassign"
 msgstr "_Neu zuweisen"
 
-#: src/window/prefs.rs:1728
+#: src/window/prefs.rs:1858
 msgid "C_hange…"
 msgstr "Ä_ndern …"
 
-#: src/window/prefs.rs:1729
+#: src/window/prefs.rs:1859
 msgid "C_lear"
 msgstr "_Leeren"
 
-#: src/window/prefs.rs:1730
+#: src/window/prefs.rs:1860
 msgid "Remove the shortcut"
 msgstr "Das Tastenkürzel entfernen"
 
-#: src/window/prefs.rs:1732
+#: src/window/prefs.rs:1862
 msgid "Go back to the default shortcut"
 msgstr "Zum vorgegebenen Tastenkürzel zurückkehren"
 
-#: src/window/prefs.rs:1733
+#: src/window/prefs.rs:1863
 msgid "Reset _All"
 msgstr "_Alle zurücksetzen"
 
-#: src/window/prefs.rs:1734
+#: src/window/prefs.rs:1864
 msgid "Go back to the default shortcuts for every action"
 msgstr "Für jede Aktion zu den vorgegebenen Tastenkürzeln zurückkehren"
 
-#: src/window/prefs.rs:1773
+#: src/window/prefs.rs:1901
 msgid "Double-click an action to give it a new shortcut. Changed shortcuts are shown in bold."
 msgstr "Doppelklicken Sie eine Aktion, um ihr ein neues Tastenkürzel zu geben. Geänderte Tastenkürzel sind fett dargestellt."
 
-#: src/window/prefs.rs:1788
+#: src/window/prefs.rs:1916
 msgid "Set Shortcut"
 msgstr "Tastenkürzel festlegen"
 
 #. TRANSLATORS: keep <b>{action}</b>: the action's name is shown in bold.
-#: src/window/prefs.rs:1791
+#: src/window/prefs.rs:1919
 #, rust-format
 msgid ""
 "Press the new shortcut for <b>{action}</b>,\n"
@@ -4327,143 +4485,114 @@ msgstr ""
 "Drücken Sie das neue Tastenkürzel für <b>{action}</b>\n"
 "oder Escape zum Abbrechen."
 
-#: src/window/prefs.rs:1817
+#: src/window/prefs.rs:1945
 msgid "That key needs Ctrl, Alt or Super with it."
 msgstr "Diese Taste braucht Strg, Alt oder Super dazu."
 
-#: src/window/prefs.rs:1836 src/window/prefs.rs:2055
+#: src/window/prefs.rs:1964 src/window/prefs.rs:2183
 msgid "Command"
 msgstr "Befehl"
 
-#: src/window/prefs.rs:1836
+#: src/window/prefs.rs:1964
 msgid "File types"
 msgstr "Dateitypen"
 
-#: src/window/prefs.rs:1839
-#, rust-format
-msgid "{name} (not installed)"
-msgstr "{name} (nicht installiert)"
-
-#: src/window/prefs.rs:1844
+#: src/window/prefs.rs:1972
 msgid "Add Thumbnailer"
 msgstr "Vorschauerzeuger hinzufügen"
 
-#: src/window/prefs.rs:1845
+#: src/window/prefs.rs:1973
 msgid "Edit Thumbnailer"
 msgstr "Vorschauerzeuger bearbeiten"
 
-#: src/window/prefs.rs:1855
+#: src/window/prefs.rs:1983
 msgid "Custom thumbnailers make thumbnails for other file types, e.g. videos with ffmpeg. The first one whose file types match and whose program is installed is used. File types none of them handles use the thumbnailers installed on the system: PDF with Evince, office documents, audio cover art and so on."
 msgstr "Eigene Vorschauerzeuger erstellen Vorschaubilder für andere Dateitypen, z. B. Videos mit ffmpeg. Verwendet wird der erste, dessen Dateitypen passen und dessen Programm installiert ist. Dateitypen, die keiner davon behandelt, nutzen die auf dem System installierten Vorschauerzeuger: PDF mit Evince, Office-Dokumente, Albumcover und so weiter."
 
-#: src/window/prefs.rs:1926
+#: src/window/prefs.rs:2054
 msgid "_Edit…"
 msgstr "_Bearbeiten …"
 
-#: src/window/prefs.rs:2011
+#: src/window/prefs.rs:2139
 msgid "e.g. Videos"
 msgstr "z. B. Videos"
 
-#: src/window/prefs.rs:2012
+#: src/window/prefs.rs:2140
 msgid "e.g. video/*"
 msgstr "z. B. video/*"
 
-#: src/window/prefs.rs:2013
+#: src/window/prefs.rs:2141
 msgid "e.g. ffmpegthumbnailer -i %i -o %o -s %s -f"
 msgstr "z. B. ffmpegthumbnailer -i %i -o %o -s %s -f"
 
-#: src/window/prefs.rs:2015
+#: src/window/prefs.rs:2143
 msgid "File types are MIME types, separated by “;” (“*” matches anything). In the command, %i is the file, %o the image to write (PNG or JPEG) and %s the size in pixels. It runs with sh and may take up to 30 seconds."
 msgstr "Dateitypen sind MIME-Typen, durch „;“ getrennt („*“ passt auf alles). Im Befehl ist %i die Datei, %o das zu schreibende Bild (PNG oder JPEG) und %s die Größe in Pixeln. Er läuft mit sh und darf bis zu 30 Sekunden dauern."
 
-#: src/window/prefs.rs:2020
+#: src/window/prefs.rs:2148
 msgid "File _types:"
 msgstr "Datei_typen:"
 
-#: src/window/prefs.rs:2020 src/window/prefs.rs:2159
+#: src/window/prefs.rs:2148 src/window/prefs.rs:2287
 msgid "_Command:"
 msgstr "_Befehl:"
 
-#: src/window/prefs.rs:2059
+#: src/window/prefs.rs:2187
 msgid "Add Custom Action"
 msgstr "Eigene Aktion hinzufügen"
 
-#: src/window/prefs.rs:2060
+#: src/window/prefs.rs:2188
 msgid "Edit Custom Action"
 msgstr "Eigene Aktion bearbeiten"
 
-#: src/window/prefs.rs:2065
+#: src/window/prefs.rs:2193
 msgid "Commands run in the current folder. %f selected file, %F all selected files, %n / %N their names, %d current folder."
 msgstr "Befehle laufen im aktuellen Ordner. %f ausgewählte Datei, %F alle ausgewählten Dateien, %n / %N ihre Namen, %d aktueller Ordner."
 
-#: src/window/prefs.rs:2071
+#: src/window/prefs.rs:2199
 msgid "A shell that accepts -c, such as sh, bash, zsh or fish, or its full path. Empty means sh."
 msgstr "Eine Shell, die -c versteht, etwa sh, bash, zsh oder fish, oder ihr vollständiger Pfad. Leer bedeutet sh."
 
-#: src/window/prefs.rs:2086
+#: src/window/prefs.rs:2214
 msgid "Run commands _with:"
 msgstr "Befehle ausführen _mit:"
 
-#: src/window/prefs.rs:2111
+#: src/window/prefs.rs:2239
 msgid "e.g. gimp %F"
 msgstr "z. B. gimp %F"
 
-#: src/window/prefs.rs:2112
+#: src/window/prefs.rs:2240
 msgid "%f first selected file, %F all selected files, %n / %N their names, %d current folder, %% a % sign. Paths are quoted for you."
 msgstr "%f erste ausgewählte Datei, %F alle ausgewählten Dateien, %n / %N ihre Namen, %d aktueller Ordner, %% ein %-Zeichen. Pfade werden für Sie in Anführungszeichen gesetzt."
 
-#: src/window/prefs.rs:2117
+#: src/window/prefs.rs:2245
 msgid "_Files"
 msgstr "_Dateien"
 
-#: src/window/prefs.rs:2119
+#: src/window/prefs.rs:2247
 msgid "F_olders"
 msgstr "_Ordner"
 
-#: src/window/prefs.rs:2121
+#: src/window/prefs.rs:2249
 msgid "Empty space in a _folder"
 msgstr "Freie Fläche in einem O_rdner"
 
-#: src/window/prefs.rs:2145
+#: src/window/prefs.rs:2273
 msgid "e.g. *.srt; *.nfo"
 msgstr "z. B. *.srt; *.nfo"
 
-#: src/window/prefs.rs:2146
+#: src/window/prefs.rs:2274
 msgid "A file needs one of the checked types or a name matching a pattern; with neither set, the action is offered for any file. Folders only go by the patterns."
 msgstr "Eine Datei braucht einen der angehakten Typen oder einen zu einem Muster passenden Namen; ist beides nicht gesetzt, wird die Aktion für jede Datei angeboten. Bei Ordnern zählen nur die Muster."
 
-#: src/window/prefs.rs:2161
+#: src/window/prefs.rs:2289
 msgid "Show for:"
 msgstr "Anzeigen für:"
 
-#: src/window/prefs.rs:2162
+#: src/window/prefs.rs:2290
 msgid "File types:"
 msgstr "Dateitypen:"
 
-#: src/window/prefs.rs:2163
+#: src/window/prefs.rs:2291
 msgid "Name _patterns:"
 msgstr "Namens_muster:"
-
-#~ msgid "Add a network location"
-#~ msgstr "Netzwerkadresse hinzufügen"
-
-#~ msgid "Map a network drive"
-#~ msgstr "Netzlaufwerk verbinden"
-
-#~ msgid "Bookmarks"
-#~ msgstr "Lesezeichen"
-
-#~ msgid "Computer"
-#~ msgstr "Rechner"
-
-#~ msgid "Devices"
-#~ msgstr "Geräte"
-
-#~ msgid "Open your personal folder"
-#~ msgstr "Ihren persönlichen Ordner öffnen"
-
-#~ msgid "Browse the file system"
-#~ msgstr "Das Dateisystem durchsuchen"
-
-#~ msgid "Checksums in Properties"
-#~ msgstr "Prüfsummen in den Eigenschaften"
