@@ -475,6 +475,27 @@ headerbar.voyager-titlebar-tabs { padding: 0 0 0 8px; min-height: 48px; }
 .voyager-commandbar separator { min-width: 1px; min-height: 20px; margin: 6px 4px; background-color: @w_border; }
 .voyager-locbar button:disabled, .voyager-commandbar button:disabled { opacity: 0.36; }
 /* ---- end chrome */
+
+/* ---- This PC, Windows 11 23H2 layout (thispc.rs, look "windows11") */
+scrolledwindow.thispc-w11 label.thispc-heading { font-size: 9pt; font-weight: 600; color: @w_text; }
+scrolledwindow.thispc-w11 .thispc-chevron { color: @w_text; -gtk-icon-style: symbolic; }
+flowbox.thispc-w11 flowboxchild { padding: 3px 5px; border: 1px solid transparent; border-radius: 4px; background-color: transparent; }
+flowbox.thispc-w11 flowboxchild:hover { background-color: @w_hover; }
+flowbox.thispc-w11 flowboxchild:selected, flowbox.thispc-w11 flowboxchild:selected:focus,
+flowbox.thispc-w11 flowboxchild:selected:hover {
+    background-color: @w_item_selected; border-color: @w_item_selected_border; color: @w_text;
+}
+flowbox.thispc-w11 label.thispc-name { color: @w_text; }
+flowbox.thispc-w11 label.thispc-free { color: mix(@w_text, @w_content, 0.293); }
+flowbox.thispc-w11 progressbar.thispc-bar trough {
+    min-height: 12px; min-width: 178px; border-radius: 0; background-image: none;
+    background-color: mix(@w_content, @w_text, 0.109); border: 1px solid mix(@w_content, @w_text, 0.293);
+}
+flowbox.thispc-w11 progressbar.thispc-bar progress {
+    min-height: 12px; border-radius: 0; border: none; box-shadow: none; background-image: none; background-color: #26a0da;
+}
+flowbox.thispc-w11 progressbar.thispc-bar.critical progress { background-color: #da2626; }
+/* ---- end of This PC, Windows 11 layout */
 "#;
 
 /// Over the application level, so it beats Voyager's own per-widget CSS

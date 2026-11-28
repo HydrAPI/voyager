@@ -2708,6 +2708,18 @@ msgstr "Geräte und Laufwerke"
 msgid "Network locations"
 msgstr "Netzwerkadressen"
 
+#: src/thispc.rs:91
+msgid "Local Disk"
+msgstr "Lokaler Datenträger"
+
+#: src/thispc.rs:95
+msgid "USB Drive"
+msgstr "USB-Laufwerk"
+
+#: src/thispc.rs:96
+msgid "DVD Drive"
+msgstr "DVD-Laufwerk"
+
 #: src/thispc.rs:295
 #, rust-format
 msgid "{free} free of {total}"

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<!-- Voyager's own USB stick icon in a flat Windows 11-like style (GPL-3.0-or-later, as Voyager). -->
+<rect x="18" y="4" width="12" height="11" rx="1" fill="#c8c8c8"/>
+<rect x="21" y="7" width="2" height="3" fill="#7a7a7a"/>
+<rect x="25" y="7" width="2" height="3" fill="#7a7a7a"/>
+<rect x="14" y="14" width="20" height="30" rx="3" fill="#5a5a5a"/>
+<rect x="14" y="14" width="20" height="4" fill="#474747"/>
+<rect x="18" y="24" width="12" height="14" rx="1.5" fill="#d9d9d9"/>
+<rect x="22" y="40" width="4" height="1.5" rx=".75" fill="#2bd9b4"/>
+</svg>

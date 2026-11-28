@@ -71,5 +71,6 @@ done
 %{_datadir}/icons/hicolor/scalable/apps/voyager.svg
 %{_datadir}/icons/hicolor/scalable/actions/voyager-*-symbolic.svg
 %{_datadir}/icons/hicolor/scalable/places/voyager-folder*.svg
+%{_datadir}/icons/hicolor/scalable/devices/voyager-*.svg
 %{_metainfodir}/io.github.HydrAPI.Voyager.metainfo.xml
 %{_datadir}/voyager/
