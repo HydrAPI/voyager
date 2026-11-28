@@ -93,6 +93,7 @@ fn main() -> glib::ExitCode {
         gtk::Window::set_default_icon_name(util::app_icon());
         theme::apply();
         theme::apply_font();
+        icons::init_style();
         scroll::init();
         a11y::fix_defunct_states();
         util::set_iec_units(config::with(|s| s.iec_units));

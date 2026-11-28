@@ -3905,6 +3905,18 @@ msgstr "Gilt beim nächsten Start von Voyager."
 msgid "Language:"
 msgstr "Sprache:"
 
+#: src/window/prefs.rs:543
+msgid "Windows 11"
+msgstr "Windows 11"
+
+#: src/window/prefs.rs:543
+msgid "System icon theme"
+msgstr "Symbolthema des Systems"
+
+#: src/window/prefs.rs:543
+msgid "Icons:"
+msgstr "Symbole:"
+
 #: src/window/prefs.rs:542
 msgid "Show _hidden and backup files"
 msgstr "_Verborgene Dateien und Sicherungsdateien anzeigen"

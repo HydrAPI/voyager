@@ -705,7 +705,7 @@ impl Sidebar {
         };
         // An arrow in front of the title shows whether the section is open.
         let collapsed = config::get().sidebar_collapsed.iter().any(|c| c == id);
-        let arrow = gtk::Image::from_icon_name(Some(if collapsed { "pan-end-symbolic" } else { "pan-down-symbolic" }), gtk::IconSize::Menu);
+        let arrow = gtk::Image::from_icon_name(Some(crate::icons::styled(if collapsed { "pan-end-symbolic" } else { "pan-down-symbolic" })), gtk::IconSize::Menu);
         arrow.style_context().add_class("dim-label");
         arrow.set_margin_start(4);
         let hb = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -825,7 +825,7 @@ impl Sidebar {
         // Explorer's navigation pane has no eject buttons: drives are taken
         // out with the context menu (or in This PC).
         if let Some(kind) = eject_kind(item).filter(|_| SHOW_EJECT_BUTTONS) {
-            let b = gtk::Button::from_icon_name(Some("media-eject-symbolic"), gtk::IconSize::Menu);
+            let b = gtk::Button::from_icon_name(Some(crate::icons::styled("media-eject-symbolic")), gtk::IconSize::Menu);
             b.set_relief(gtk::ReliefStyle::None);
             b.set_can_focus(false);
             // Kept small (see apply_sidebar_css), so device rows aren't
@@ -1446,7 +1446,7 @@ fn colored(icon: &gio::Icon) -> gio::Icon {
             let mut all: Vec<String> = names.iter().map(|n| n.trim_end_matches("-symbolic").to_string()).collect();
             all.extend(names);
             let refs: Vec<&str> = all.iter().map(String::as_str).collect();
-            gio::ThemedIcon::from_names(&refs).upcast()
+            crate::icons::styled_icon(&gio::ThemedIcon::from_names(&refs).upcast())
         }
         None => icon.clone(),
     }

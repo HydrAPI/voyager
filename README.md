@@ -93,3 +93,5 @@ Voyager's code, its German translation and its documentation were written by an 
 ## License
 
 Voyager is free software under the [GNU General Public License, version 3 or later](LICENSE), as Arkha is. Copyright 2026 HydrAPI and dekart811 (Arkha). Some of its texts and the search's groups of file types come from [Caja](https://github.com/mate-desktop/caja) (GPL-2.0-or-later), by the MATE developers.
+
+The icons on Voyager's buttons and in its side pane (data/icons/hicolor/scalable/actions) are from Microsoft's [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT license, see [data/icons/fluent/LICENSE](data/icons/fluent/LICENSE)), recoloured for GTK. The yellow folder icons (data/icons/hicolor/scalable/places) are Voyager's own, under its license.

@@ -318,7 +318,7 @@ fn title_tab(pane: &Rc<Pane>, nb: &gtk::Notebook, page: &gtk::Widget, selected: 
         move || {
             if let (Some(p), Some(icon)) = (wp.upgrade(), icon.upgrade()) {
                 let name = crumb_icon(&p.current(), &util::home_file()).unwrap_or("folder");
-                icon.set_from_icon_name(Some(name), gtk::IconSize::Menu);
+                icon.set_from_icon_name(Some(crate::icons::styled(name)), gtk::IconSize::Menu);
             }
         }
     };
@@ -338,7 +338,7 @@ fn title_tab(pane: &Rc<Pane>, nb: &gtk::Notebook, page: &gtk::Widget, selected: 
     pane.tab_label.bind_property("label", &label, "label").sync_create().build();
     pane.tab_label.bind_property("tooltip-text", &ev, "tooltip-text").sync_create().build();
     bx.pack_start(&label, true, true, 0);
-    let close = gtk::Button::from_icon_name(Some("window-close-symbolic"), gtk::IconSize::Menu);
+    let close = gtk::Button::from_icon_name(Some(crate::icons::styled("window-close-symbolic")), gtk::IconSize::Menu);
     close.set_relief(gtk::ReliefStyle::None);
     close.set_focus_on_click(false);
     close.set_tooltip_text(Some(&tr("Close tab")));
@@ -546,7 +546,7 @@ impl AppWindow {
         let tbtn = |icon: &str, tip: &str, action: &str, label: Option<&str>, always: bool| {
             let b = gtk::Button::new();
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            bx.pack_start(&gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Button), false, false, 0);
+            bx.pack_start(&gtk::Image::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Button), false, false, 0);
             if let Some(l) = label {
                 let l = gtk::Label::new(Some(l));
                 if always {
@@ -579,7 +579,7 @@ impl AppWindow {
         let search_btn = gtk::ToggleButton::new();
         {
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            bx.pack_start(&gtk::Image::from_icon_name(Some("edit-find-symbolic"), gtk::IconSize::Button), false, false, 0);
+            bx.pack_start(&gtk::Image::from_icon_name(Some(crate::icons::styled("edit-find-symbolic")), gtk::IconSize::Button), false, false, 0);
             bx.pack_start(&gtk::Label::new(Some(&tr("Search"))), false, false, 0);
             search_btn.add(&bx);
         }
@@ -592,9 +592,9 @@ impl AppWindow {
         let menu_button = |icon: &str, label: &str, menu: &gio::Menu| {
             let mb = gtk::MenuButton::new();
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            bx.pack_start(&gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Button), false, false, 0);
+            bx.pack_start(&gtk::Image::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Button), false, false, 0);
             bx.pack_start(&gtk::Label::new(Some(label)), false, false, 0);
-            bx.pack_start(&gtk::Image::from_icon_name(Some("pan-down-symbolic"), gtk::IconSize::Menu), false, false, 0);
+            bx.pack_start(&gtk::Image::from_icon_name(Some(crate::icons::styled("pan-down-symbolic")), gtk::IconSize::Menu), false, false, 0);
             mb.add(&bx);
             mb.set_relief(gtk::ReliefStyle::None);
             mb.set_focus_on_click(false);
@@ -616,7 +616,7 @@ impl AppWindow {
             ("edit-cut-symbolic", tr("Cut"), "win.cut"),
             ("edit-copy-symbolic", tr("Copy"), "win.copy"),
             ("edit-paste-symbolic", tr("Paste"), "win.paste"),
-            ("document-edit-symbolic", tr("Rename"), "win.rename"),
+            (crate::icons::own_or("voyager-rename-symbolic", "document-edit-symbolic"), tr("Rename"), "win.rename"),
             ("user-trash-symbolic", tr("Delete"), "win.trash"),
         ] {
             toolbar.pack_start(&tbtn(icon, &tip, action, None, false), false, false, 0);
@@ -671,7 +671,7 @@ impl AppWindow {
         more_menu.append_section(None, &more_props);
         let more_btn = gtk::MenuButton::new();
         let more_icon = gio::ThemedIcon::from_names(&["view-more-horizontal-symbolic", "view-more-symbolic"]);
-        more_btn.add(&gtk::Image::from_gicon(&more_icon, gtk::IconSize::Button));
+        more_btn.add(&gtk::Image::from_gicon(&crate::icons::styled_icon(&more_icon.upcast()), gtk::IconSize::Button));
         more_btn.set_relief(gtk::ReliefStyle::None);
         more_btn.set_focus_on_click(false);
         more_btn.set_tooltip_text(Some(&tr("See more")));
@@ -687,7 +687,7 @@ impl AppWindow {
         locbar.style_context().add_class("voyager-locbar");
         locbar.pack_start(&nav_box, false, false, 0);
         let loc_toggle = gtk::ToggleButton::new();
-        loc_toggle.add(&gtk::Image::from_icon_name(Some("document-edit-symbolic"), gtk::IconSize::Button));
+        loc_toggle.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("document-edit-symbolic")), gtk::IconSize::Button));
         loc_toggle.set_tooltip_text(Some(&tr("Toggle between button and text-based location bar (Ctrl+L)")));
         loc_toggle.set_focus_on_click(false);
         // Explorer has no edit button: a click on the address field's empty
@@ -718,7 +718,7 @@ impl AppWindow {
         // searches; see the search bar's signals).
         let search_field = gtk::Entry::new();
         search_field.set_hexpand(true);
-        search_field.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some("edit-find-symbolic"));
+        search_field.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some(crate::icons::styled("edit-find-symbolic")));
         let search_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let search_label = gtk::Label::with_mnemonic(&tr("_Search:"));
         search_label.set_mnemonic_widget(Some(&search_field));
@@ -739,7 +739,7 @@ impl AppWindow {
             ("zoom-original-symbolic", "win.zoom-normal", n_("Normal size")),
             ("zoom-in-symbolic", "win.zoom-in", n_("Zoom in")),
         ] {
-            let b = gtk::Button::from_icon_name(Some(icon), gtk::IconSize::Button);
+            let b = gtk::Button::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Button);
             b.set_action_name(Some(act));
             b.set_tooltip_text(Some(&tr(tip)));
             b.set_focus_on_click(false);
@@ -757,7 +757,7 @@ impl AppWindow {
             let b = gtk::ToggleButton::new();
             // view-column isn't in every theme (Adwaita lacks it).
             let names = [icon, "view-paged-symbolic"];
-            b.add(&gtk::Image::from_gicon(&gio::ThemedIcon::from_names(&names), gtk::IconSize::Button));
+            b.add(&gtk::Image::from_gicon(&crate::icons::styled_icon(&gio::ThemedIcon::from_names(&names).upcast()), gtk::IconSize::Button));
             b.set_action_name(Some("win.view-mode"));
             b.set_action_target_value(Some(&target.to_variant()));
             b.set_tooltip_text(Some(tip));
@@ -782,10 +782,10 @@ impl AppWindow {
         let quick_search = gtk::Entry::new();
         quick_search.set_width_chars(28);
         quick_search.style_context().add_class("voyager-search");
-        quick_search.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some("edit-find-symbolic"));
+        quick_search.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some(crate::icons::styled("edit-find-symbolic")));
         locbar.pack_start(&quick_search, false, false, 3);
         let split_btn = gtk::ToggleButton::new();
-        split_btn.add(&gtk::Image::from_icon_name(Some("view-dual-symbolic"), gtk::IconSize::Button));
+        split_btn.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("view-dual-symbolic")), gtk::IconSize::Button));
         split_btn.set_action_name(Some("win.split-view"));
         split_btn.set_tooltip_text(Some(&tr("Split view: show a second pane")));
         split_btn.set_focus_on_click(false);
@@ -807,7 +807,7 @@ impl AppWindow {
         let info_btn = gtk::ToggleButton::new();
         // A window with a panel on its right; fallbacks for themes without it.
         let info_icon = gio::ThemedIcon::from_names(&["sidebar-show-right-symbolic", "view-right-pane-symbolic", "dialog-information-symbolic"]);
-        info_btn.add(&gtk::Image::from_gicon(&info_icon, gtk::IconSize::Button));
+        info_btn.add(&gtk::Image::from_gicon(&crate::icons::styled_icon(&info_icon.upcast()), gtk::IconSize::Button));
         info_btn.set_action_name(Some("win.info-panel"));
         info_btn.set_tooltip_text(Some(&tr("Info panel: the selected item's picture and details, in this folder (F11)")));
         info_btn.set_focus_on_click(false);
@@ -818,7 +818,7 @@ impl AppWindow {
         ops_btn.set_tooltip_text(Some(&tr("File operations")));
         ops_btn.set_focus_on_click(false);
         let ops_inner = gtk::Box::new(gtk::Orientation::Vertical, 1);
-        ops_inner.add(&gtk::Image::from_icon_name(Some("edit-copy-symbolic"), gtk::IconSize::Button));
+        ops_inner.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("edit-copy-symbolic")), gtk::IconSize::Button));
         let ops_bar = gtk::ProgressBar::new();
         let bar_css = gtk::CssProvider::new();
         let _ = bar_css.load_from_data(b"progressbar trough, progressbar progress { min-height: 2px; } progressbar trough { min-width: 16px; }");
@@ -934,7 +934,7 @@ impl AppWindow {
         status_views.style_context().add_class("linked");
         for (icon, target, tip) in [("view-list-symbolic", "list", tr("Details")), ("view-grid-symbolic", "icon", tr("Large icons"))] {
             let b = gtk::ToggleButton::new();
-            b.add(&gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Menu));
+            b.add(&gtk::Image::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Menu));
             b.set_relief(gtk::ReliefStyle::None);
             b.set_action_name(Some("win.view-mode"));
             b.set_action_target_value(Some(&target.to_variant()));
@@ -2039,7 +2039,7 @@ impl AppWindow {
         }
         let tab = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         tab.pack_start(&pane.tab_label, true, true, 0);
-        let close = gtk::Button::from_icon_name(Some("window-close-symbolic"), gtk::IconSize::Menu);
+        let close = gtk::Button::from_icon_name(Some(crate::icons::styled("window-close-symbolic")), gtk::IconSize::Menu);
         close.set_relief(gtk::ReliefStyle::None);
         close.set_focus_on_click(false);
         close.set_tooltip_text(Some(&tr("Close tab")));
@@ -2552,7 +2552,7 @@ impl AppWindow {
                 }
             }
         }
-        let add = gtk::Button::from_icon_name(Some("list-add-symbolic"), gtk::IconSize::Menu);
+        let add = gtk::Button::from_icon_name(Some(crate::icons::styled("list-add-symbolic")), gtk::IconSize::Menu);
         add.set_relief(gtk::ReliefStyle::None);
         add.set_focus_on_click(false);
         add.set_valign(gtk::Align::Center);
@@ -2785,7 +2785,7 @@ impl AppWindow {
         // listing the top places.
         {
             let icon = crumb_icon(f, &home).unwrap_or("folder");
-            let img = gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Menu);
+            let img = gtk::Image::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Menu);
             img.style_context().add_class("voyager-address-icon");
             self.path_box.pack_start(&img, false, false, 0);
             self.path_box.pack_start(&self.chevron(None), false, false, 0);
@@ -2938,7 +2938,7 @@ impl AppWindow {
         }
         // The recent locations, at the field's right end.
         let recent = gtk::Button::new();
-        recent.add(&gtk::Image::from_icon_name(Some("pan-down-symbolic"), gtk::IconSize::Menu));
+        recent.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("pan-down-symbolic")), gtk::IconSize::Menu));
         recent.set_relief(gtk::ReliefStyle::None);
         recent.set_focus_on_click(false);
         recent.set_tooltip_text(Some(&tr("Recent locations")));
@@ -2979,7 +2979,7 @@ impl AppWindow {
     /// top places) and goes to the one picked.
     fn chevron(self: &Rc<Self>, dir: Option<gio::File>) -> gtk::Button {
         let b = gtk::Button::new();
-        b.add(&gtk::Image::from_icon_name(Some("pan-end-symbolic"), gtk::IconSize::Menu));
+        b.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("pan-end-symbolic")), gtk::IconSize::Menu));
         b.set_relief(gtk::ReliefStyle::None);
         b.set_focus_on_click(false);
         b.style_context().add_class("voyager-chevron");

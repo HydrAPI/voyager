@@ -403,7 +403,7 @@ fn icon_pixbuf_cached(icon: Option<&gio::Icon>, size: i32) -> Option<Pixbuf> {
     let theme = gtk::IconTheme::default()?;
     let flags = gtk::IconLookupFlags::FORCE_SIZE;
     let pb = icon
-        .and_then(|i| theme.lookup_by_gicon(i, size, flags))
+        .and_then(|i| theme.lookup_by_gicon(&styled_icon(i), size, flags))
         .and_then(|info| info.load_icon().ok())
         .or_else(|| {
             theme
@@ -1493,3 +1493,208 @@ mod tests {
         assert_eq!(counts, [1, 1, 3, 7, 8, 8, 8]);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Voyager's own icons in Windows 11's style (Preferences → Display → Icons)
+
+thread_local! {
+    /// Whether Voyager's own icons are used (see init_style).
+    static OWN_STYLE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The theme names Voyager has its own icons for, and those icons: full
+/// colour folders for the file area and the side pane, Fluent UI System
+/// Icons (data/icons/fluent) for buttons and the side pane's places.
+const OWN_ICONS: &[(&str, &str)] = &[
+    ("folder", "voyager-folder"),
+    ("inode-directory", "voyager-folder"),
+    ("folder-documents", "voyager-folder-documents"),
+    ("folder-download", "voyager-folder-downloads"),
+    ("folder-downloads", "voyager-folder-downloads"),
+    ("folder-music", "voyager-folder-music"),
+    ("folder-pictures", "voyager-folder-pictures"),
+    ("folder-images", "voyager-folder-pictures"),
+    ("folder-videos", "voyager-folder-videos"),
+    ("folder-video", "voyager-folder-videos"),
+    ("user-desktop", "voyager-folder-desktop"),
+    ("folder-desktop", "voyager-folder-desktop"),
+    ("user-home", "voyager-folder-home"),
+    ("folder-home", "voyager-folder-home"),
+    ("folder-symbolic", "voyager-folder-symbolic"),
+    ("inode-directory-symbolic", "voyager-folder-symbolic"),
+    ("go-previous-symbolic", "voyager-back-symbolic"),
+    ("go-next-symbolic", "voyager-forward-symbolic"),
+    ("go-up-symbolic", "voyager-up-symbolic"),
+    ("view-refresh-symbolic", "voyager-refresh-symbolic"),
+    ("pan-end-symbolic", "voyager-chevron-right-symbolic"),
+    ("pan-down-symbolic", "voyager-chevron-down-symbolic"),
+    ("edit-find-symbolic", "voyager-search-symbolic"),
+    ("system-search-symbolic", "voyager-search-symbolic"),
+    ("list-add-symbolic", "voyager-new-symbolic"),
+    ("document-new-symbolic", "voyager-new-symbolic"),
+    ("folder-new-symbolic", "voyager-new-symbolic"),
+    ("edit-cut-symbolic", "voyager-cut-symbolic"),
+    ("edit-copy-symbolic", "voyager-copy-symbolic"),
+    ("edit-paste-symbolic", "voyager-paste-symbolic"),
+    ("document-edit-symbolic", "voyager-edit-symbolic"),
+    ("edit-rename-symbolic", "voyager-rename-symbolic"),
+    ("edit-delete-symbolic", "voyager-delete-symbolic"),
+    ("user-trash-symbolic", "voyager-trash-symbolic"),
+    ("user-trash-full-symbolic", "voyager-trash-symbolic"),
+    ("view-sort-ascending-symbolic", "voyager-sort-symbolic"),
+    ("view-sort-descending-symbolic", "voyager-sort-symbolic"),
+    ("view-grid-symbolic", "voyager-view-symbolic"),
+    ("view-list-symbolic", "voyager-list-symbolic"),
+    ("view-more-horizontal-symbolic", "voyager-more-symbolic"),
+    ("view-more-symbolic", "voyager-more-symbolic"),
+    ("open-menu-symbolic", "voyager-more-symbolic"),
+    ("sidebar-show-right-symbolic", "voyager-details-pane-symbolic"),
+    ("view-right-pane-symbolic", "voyager-details-pane-symbolic"),
+    ("view-dual-symbolic", "voyager-split-symbolic"),
+    ("user-home-symbolic", "voyager-home-symbolic"),
+    ("go-home-symbolic", "voyager-home-symbolic"),
+    ("user-desktop-symbolic", "voyager-desktop-symbolic"),
+    ("folder-documents-symbolic", "voyager-documents-symbolic"),
+    ("folder-download-symbolic", "voyager-downloads-symbolic"),
+    ("folder-music-symbolic", "voyager-music-symbolic"),
+    ("folder-pictures-symbolic", "voyager-pictures-symbolic"),
+    ("folder-videos-symbolic", "voyager-videos-symbolic"),
+    ("computer-symbolic", "voyager-this-pc-symbolic"),
+    ("drive-harddisk-symbolic", "voyager-drive-symbolic"),
+    ("drive-harddisk-system-symbolic", "voyager-drive-symbolic"),
+    ("network-workgroup-symbolic", "voyager-network-symbolic"),
+    ("network-server-symbolic", "voyager-network-symbolic"),
+    ("folder-remote-symbolic", "voyager-network-symbolic"),
+    ("starred-symbolic", "voyager-star-symbolic"),
+    ("emblem-favorite-symbolic", "voyager-star-symbolic"),
+    ("view-pin-symbolic", "voyager-pinned-symbolic"),
+    ("media-eject-symbolic", "voyager-eject-symbolic"),
+    ("window-close-symbolic", "voyager-close-symbolic"),
+];
+
+/// Voyager's own icon for the theme's `name`, if it has one.
+fn own_icon(name: &str) -> Option<&'static str> {
+    OWN_ICONS.iter().find(|(n, _)| *n == name).map(|(_, o)| *o)
+}
+
+/// Where Voyager's own icons are: the source tree's data/icons when run
+/// from it, else the installed ones.
+fn own_icon_dir() -> Option<std::path::PathBuf> {
+    let has = |d: &std::path::Path| d.join("hicolor/scalable/places/voyager-folder.svg").is_file();
+    let dev = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/icons");
+    if has(&dev) {
+        return Some(dev);
+    }
+    // Next to the program (the release tarball), or in its share folder.
+    let exe = std::env::current_exe().ok()?;
+    let beside = exe.parent()?.join("icons");
+    if has(&beside) {
+        return Some(beside);
+    }
+    let installed = exe.parent()?.parent()?.join("share/icons");
+    has(&installed).then_some(installed)
+}
+
+/// Turns Voyager's own icons on or off as the Icons setting says (read at
+/// start). Their folder goes first in the theme's search path, so they're
+/// found also where the theme doesn't look (a run from the source tree).
+pub fn init_style() {
+    let own = crate::config::with(|s| s.icons == "windows11");
+    if own {
+        if let (Some(theme), Some(dir)) = (gtk::IconTheme::default(), own_icon_dir()) {
+            theme.prepend_search_path(dir);
+        }
+    }
+    OWN_STYLE.with(|s| s.set(own));
+}
+
+/// The icon to show for the theme's icon `name`: Voyager's own one when it
+/// has one and the Icons setting is Windows 11, else `name`.
+pub fn styled(name: &str) -> &str {
+    if OWN_STYLE.with(|s| s.get()) {
+        if let Some(own) = own_icon(name) {
+            return own;
+        }
+    }
+    name
+}
+
+/// `icon` with Voyager's own icon first, when it has one for one of its
+/// names (and the Icons setting is Windows 11); its emblems kept.
+pub fn styled_icon(icon: &gio::Icon) -> gio::Icon {
+    if !OWN_STYLE.with(|s| s.get()) {
+        return icon.clone();
+    }
+    if let Some(em) = icon.downcast_ref::<gio::EmblemedIcon>() {
+        let base = em.icon();
+        let styled = styled_icon(&base);
+        if styled == base {
+            return icon.clone();
+        }
+        let with = gio::EmblemedIcon::new(&styled, None::<&gio::Emblem>);
+        for emblem in em.emblems() {
+            with.add_emblem(&emblem);
+        }
+        return with.upcast();
+    }
+    let Some(themed) = icon.downcast_ref::<gio::ThemedIcon>() else {
+        return icon.clone();
+    };
+    let names: Vec<String> = themed.names().iter().map(|n| n.to_string()).collect();
+    match styled_names(&names) {
+        Some(names) => {
+            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+            gio::ThemedIcon::from_names(&refs).upcast()
+        }
+        None => icon.clone(),
+    }
+}
+
+/// `names` (a themed icon's, best first) with Voyager's own icon for the
+/// first one it has one for put in front; None when it has none.
+fn styled_names(names: &[String]) -> Option<Vec<String>> {
+    let own = names.iter().find_map(|n| own_icon(n))?;
+    let mut out = vec![own.to_string()];
+    out.extend(names.iter().cloned());
+    Some(out)
+}
+
+/// `own` (one of Voyager's own icons) when the Icons setting is Windows 11,
+/// else the theme's `system`: for a button whose theme icon stands for
+/// other things too (Rename's pencil is also the location bar's).
+pub fn own_or(own: &'static str, system: &'static str) -> &'static str {
+    if OWN_STYLE.with(|s| s.get()) { own } else { system }
+}
+
+#[cfg(test)]
+mod style_tests {
+    use super::*;
+
+    #[test]
+    fn folders_get_the_yellow_folder_first() {
+        let names: Vec<String> = ["folder-documents", "folder"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(styled_names(&names).unwrap(), ["voyager-folder-documents", "folder-documents", "folder"]);
+        let names: Vec<String> = ["text-plain", "text-x-generic"].iter().map(|s| s.to_string()).collect();
+        assert!(styled_names(&names).is_none());
+    }
+
+    #[test]
+    fn every_own_icon_is_in_data() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/icons/hicolor/scalable");
+        for (_, own) in OWN_ICONS {
+            let sub = if own.ends_with("-symbolic") { "actions" } else { "places" };
+            assert!(dir.join(sub).join(format!("{own}.svg")).is_file(), "{own} missing");
+        }
+    }
+
+    #[test]
+    fn styled_follows_the_setting() {
+        OWN_STYLE.with(|s| s.set(false));
+        assert_eq!(styled("go-previous-symbolic"), "go-previous-symbolic");
+        OWN_STYLE.with(|s| s.set(true));
+        assert_eq!(styled("go-previous-symbolic"), "voyager-back-symbolic");
+        assert_eq!(styled("text-x-generic"), "text-x-generic");
+        OWN_STYLE.with(|s| s.set(false));
+    }
+}
+

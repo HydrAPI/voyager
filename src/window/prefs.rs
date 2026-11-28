@@ -550,6 +550,26 @@ impl AppWindow {
         }
         f.option(&dp, &tr("Language:"), lang.upcast_ref());
         f.indent(&dp, restart.upcast_ref());
+        // Voyager's own Windows 11 icons or the desktop's icon theme.
+        let icons = gtk::ComboBoxText::new();
+        icons.append(Some("windows11"), &tr("Windows 11"));
+        icons.append(Some("system"), &tr("System icon theme"));
+        icons.set_active_id(Some(&s.icons));
+        let icons_restart = gtk::Label::new(Some(&tr("Applies the next time Voyager starts.")));
+        icons_restart.set_xalign(0.0);
+        icons_restart.style_context().add_class("dim-label");
+        icons_restart.set_no_show_all(true);
+        {
+            let icons_restart = icons_restart.clone();
+            icons.connect_changed(move |c| {
+                if let Some(id) = c.active_id() {
+                    config::update(|s| s.icons = id.to_string());
+                    icons_restart.show();
+                }
+            });
+        }
+        f.option(&dp, &tr("Icons:"), icons.upcast_ref());
+        f.indent(&dp, icons_restart.upcast_ref());
         f.head(&dp, &tr("Files"));
         let hid = f.check(&tr("Show _hidden and backup files"));
         hid.set_action_name(Some("win.show-hidden"));

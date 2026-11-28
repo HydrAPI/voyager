@@ -45,6 +45,11 @@ cargo build --release --locked %{?voyager_offline}
 install -Dm755 target/release/voyager %{buildroot}%{_bindir}/voyager
 install -Dm644 voyager.desktop %{buildroot}%{_datadir}/applications/voyager.desktop
 install -Dm644 data/voyager.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/voyager.svg
+# Voyager's own icons (Preferences, Display, Icons: Windows 11).
+for f in data/icons/hicolor/scalable/*/voyager-*.svg; do
+    install -Dm644 "$f" "%{buildroot}%{_datadir}/icons/${f#data/icons/}"
+done
+install -Dm644 data/icons/fluent/LICENSE "%{buildroot}%{_datadir}/voyager/icons/fluent/LICENSE"
 install -Dm644 data/io.github.HydrAPI.Voyager.metainfo.xml %{buildroot}%{_metainfodir}/io.github.HydrAPI.Voyager.metainfo.xml
 # The translations build.rs made from po/*.po.
 for mo in target/release/locale/*/LC_MESSAGES/voyager.mo; do
@@ -64,5 +69,7 @@ done
 %{_bindir}/voyager
 %{_datadir}/applications/voyager.desktop
 %{_datadir}/icons/hicolor/scalable/apps/voyager.svg
+%{_datadir}/icons/hicolor/scalable/actions/voyager-*-symbolic.svg
+%{_datadir}/icons/hicolor/scalable/places/voyager-folder*.svg
 %{_metainfodir}/io.github.HydrAPI.Voyager.metainfo.xml
 %{_datadir}/voyager/

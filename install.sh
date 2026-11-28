@@ -14,6 +14,11 @@ install -Dm644 voyager.desktop "$PREFIX/share/applications/voyager.desktop"
 # their PATH: the full path of the program goes in the launcher.
 sed -i "s|^Exec=voyager|Exec=$PREFIX/bin/voyager|" "$PREFIX/share/applications/voyager.desktop"
 install -Dm644 data/voyager.svg "$PREFIX/share/icons/hicolor/scalable/apps/voyager.svg"
+# Voyager's own icons (Preferences, Display, Icons: Windows 11).
+for f in data/icons/hicolor/scalable/*/voyager-*.svg; do
+    install -Dm644 "$f" "$PREFIX/share/icons/${f#data/icons/}"
+done
+install -Dm644 data/icons/fluent/LICENSE "$PREFIX/share/voyager/icons/fluent/LICENSE"
 install -Dm644 data/io.github.HydrAPI.Voyager.metainfo.xml "$PREFIX/share/metainfo/io.github.HydrAPI.Voyager.metainfo.xml"
 # The translations the build made from po/*.po (none without gettext).
 for mo in target/release/locale/*/LC_MESSAGES/voyager.mo; do

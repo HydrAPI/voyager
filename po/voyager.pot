@@ -4020,6 +4020,18 @@ msgstr ""
 msgid "Language:"
 msgstr ""
 
+#: src/window/prefs.rs:543
+msgid "Windows 11"
+msgstr ""
+
+#: src/window/prefs.rs:543
+msgid "System icon theme"
+msgstr ""
+
+#: src/window/prefs.rs:543
+msgid "Icons:"
+msgstr ""
+
 #: src/window/prefs.rs:542
 msgid "Show _hidden and backup files"
 msgstr ""

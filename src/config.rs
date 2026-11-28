@@ -307,6 +307,11 @@ settings! {
     /// sizes over the GTK theme) or "system" (the GTK theme's, with
     /// Explorer's shapes); see theme::apply_look.
     look: String = "windows11".into(),
+    /// Which icons Voyager shows: "windows11" (its own, in Windows 11's
+    /// style: Fluent UI System Icons on buttons and the side pane, yellow
+    /// folders; see icons::style_name) or "system" (the desktop's icon
+    /// theme). Applies when Voyager starts.
+    icons: String = "windows11".into(),
     /// The language of Voyager's texts (a translation's code, "en"), or ""
     /// for the system's; applies when Voyager starts (see i18n).
     language: String = String::new(),
@@ -555,6 +560,9 @@ fn checked(mut s: Settings) -> Settings {
             *field = default.clone();
         }
     }
+    if !["windows11", "system"].contains(&s.icons.as_str()) {
+        s.icons = defaults.icons.clone();
+    }
     s.own_colors.retain(|c| gdk::RGBA::parse(c).is_ok());
     s.sidebar_row_height = s.sidebar_row_height.clamp(0, 200);
     s.info_panel_width = s.info_panel_width.clamp(120, 1200);
@@ -718,6 +726,7 @@ mod tests {
                 ("hidden_props_tabs", _) => "notes;".into(),
                 ("show_thumbnails" | "text_in_icons" | "count_items", _) => "never".into(),
                 ("own_colors", _) => "#123456;".into(),
+                ("icons", _) => "system".into(),
                 _ if v.parse::<i32>().is_ok() => (v.parse::<i32>().unwrap() + 8).to_string(),
                 _ if v.starts_with('[') => {
                     let mut items: Vec<String> = kf.string_list("General", k).unwrap().iter().map(|x| x.to_string()).collect();
