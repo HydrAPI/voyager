@@ -1476,7 +1476,13 @@ fn home_item() -> Item {
         // Windows 11's look: Explorer's Home page, not the home folder (it
         // stays hidden or shown by the home folder's key).
         let key = Some(home.uri().to_string());
-        return Item { section: "home", key, ..place(gio::File::for_uri(crate::home::HOME_PAGE_URI), &tr("Home"), "user-home-symbolic") };
+        // No tooltip: the page's internal address means nothing to people.
+        return Item {
+            section: "home",
+            key,
+            tooltip: None,
+            ..place(gio::File::for_uri(crate::home::HOME_PAGE_URI), &tr("Home"), "user-home-symbolic")
+        };
     }
     Item { section: "home", ..place(home, &tr("Home"), "user-home-symbolic") }
 }
