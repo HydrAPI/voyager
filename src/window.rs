@@ -656,6 +656,7 @@ impl AppWindow {
         // Explorer's search box: always there, a quarter of the row.
         let quick_search = gtk::Entry::new();
         quick_search.set_width_chars(28);
+        quick_search.style_context().add_class("voyager-search");
         quick_search.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some("edit-find-symbolic"));
         locbar.pack_start(&quick_search, false, false, 3);
         let split_btn = gtk::ToggleButton::new();

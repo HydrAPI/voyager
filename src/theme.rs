@@ -28,14 +28,21 @@ const CSS: &str = r#"
 /* ---- address bar */
 scrolledwindow.voyager-address {
     background-color: @theme_base_color; border: 1px solid @borders; border-radius: 4px;
-    padding: 0 2px; min-height: 28px;
+    padding: 0 2px; min-height: 30px;
 }
 scrolledwindow.voyager-address:hover { border-color: alpha(@theme_fg_color, 0.45); }
 scrolledwindow.voyager-address button { padding: 1px 6px; min-height: 20px; margin: 2px 0; }
 scrolledwindow.voyager-address button:checked { background-color: transparent; }
 scrolledwindow.voyager-address button:checked:hover { background-color: alpha(@theme_fg_color, 0.08); }
 .voyager-address .voyager-chevron { margin: 0 -2px; }
-.voyager-locbar entry { border-radius: 4px; min-height: 26px; }
+.voyager-locbar entry, entry.voyager-search {
+    background-image: none; background-color: @theme_base_color; border: 1px solid @borders;
+    border-radius: 4px; box-shadow: none; min-height: 30px; padding-top: 0; padding-bottom: 0;
+}
+.voyager-locbar entry:hover, entry.voyager-search:hover { border-color: alpha(@theme_fg_color, 0.45); }
+.voyager-locbar entry:focus, entry.voyager-search:focus {
+    border-color: @borders; box-shadow: inset 0 -2px 0 0 @theme_selected_bg_color;
+}
 
 /* ---- navigation pane */
 list.voyager-sidebar { background-color: @theme_bg_color; }
@@ -43,32 +50,37 @@ list.voyager-sidebar row, list.voyager-sidebar row.sidebar-row {
     background-color: transparent; background-image: none; border: none; box-shadow: none; outline: none;
 }
 list.voyager-sidebar row.sidebar-row {
-    border-radius: 4px; margin: 1px 6px; padding: 3px 4px;
+    border-radius: 4px; margin: 1px 6px; padding: 2px 4px; min-height: 26px;
 }
 list.voyager-sidebar row.sidebar-row:hover { background-color: alpha(@theme_fg_color, 0.07); }
 list.voyager-sidebar row.sidebar-row:selected, list.voyager-sidebar row.sidebar-row:selected:focus {
-    background-color: alpha(@theme_selected_bg_color, 0.24); color: @theme_fg_color;
-    box-shadow: inset 3px 0 0 0 @theme_selected_bg_color;
+    background-color: alpha(@theme_selected_bg_color, 0.2); color: @theme_fg_color;
+    /* Explorer's short accent bar at the left edge, centred. */
+    background-image: linear-gradient(to bottom, @theme_selected_bg_color, @theme_selected_bg_color);
+    background-size: 3px 16px; background-position: left center; background-repeat: no-repeat;
 }
+list.voyager-sidebar row.sidebar-row:selected:hover { background-color: alpha(@theme_selected_bg_color, 0.26); }
 list.voyager-sidebar row.sidebar-row:selected label, list.voyager-sidebar row.sidebar-row:selected image { color: @theme_fg_color; }
 list.voyager-sidebar row { padding: 0; }
 list.voyager-sidebar row:not(.sidebar-row) { margin: 0 6px; }
 list.voyager-sidebar label.sidebar-heading { font-weight: normal; }
 
 /* ---- file views */
-iconview.view:selected, iconview.view:selected:focus {
-    background-color: alpha(@theme_selected_bg_color, 0.24); color: @theme_fg_color;
-    border: 1px solid alpha(@theme_selected_bg_color, 0.6); border-radius: 4px;
+iconview.view:selected, iconview.view:selected:focus, iconview.view.cell:selected, iconview.view.cell:selected:focus {
+    background-image: none; background-color: alpha(@theme_selected_bg_color, 0.2); color: @theme_fg_color;
+    border: 1px solid alpha(@theme_selected_bg_color, 0.45); border-radius: 4px;
 }
 treeview.view:selected, treeview.view:selected:focus {
-    background-color: alpha(@theme_selected_bg_color, 0.24); color: @theme_fg_color;
+    background-image: none; background-color: alpha(@theme_selected_bg_color, 0.2); color: @theme_fg_color;
 }
-treeview.view:hover, iconview.view:hover { background-color: alpha(@theme_fg_color, 0.06); }
+treeview.view:hover, iconview.view:hover, iconview.view.cell:hover { background-color: alpha(@theme_selected_bg_color, 0.08); border-radius: 4px; }
+treeview.view:selected:hover, iconview.view:selected:hover, iconview.view.cell:selected:hover { background-color: alpha(@theme_selected_bg_color, 0.28); }
 treeview.view header button {
     background-image: none; background-color: @theme_base_color; border: none; box-shadow: none;
-    border-right: 1px solid @borders; border-bottom: 1px solid @borders; border-radius: 0; padding: 4px 8px;
+    border-right: 1px solid transparent; border-radius: 0; padding: 4px 8px; color: alpha(@theme_fg_color, 0.7);
 }
-treeview.view header button:hover { background-color: alpha(@theme_selected_bg_color, 0.14); }
+treeview.view header button label { color: alpha(@theme_fg_color, 0.7); }
+treeview.view header button:hover { background-color: alpha(@theme_fg_color, 0.06); border-right-color: @borders; }
 
 /* ---- This PC */
 scrolledwindow.thispc { background-color: @theme_base_color; }
@@ -87,17 +99,22 @@ progressbar.thispc-bar.critical progress { background-color: #da2a1f; }
 .voyager-search-hit { background-color: alpha(#ffc800, 0.35); border-radius: 3px; }
 
 /* ---- tabs */
-notebook > header { background-color: @theme_bg_color; border-width: 0 0 1px 0; }
+/* A slightly darker strip; the selected tab has the toolbar's color and
+   rounded top corners, so it merges with the bar under it. */
+notebook > header { background-color: mix(@theme_bg_color, @theme_fg_color, 0.06); border-width: 0 0 1px 0; }
 notebook > header tabs tab {
-    border-radius: 6px 6px 0 0; padding: 4px 8px; background-image: none; background-color: transparent;
-    border-width: 0; box-shadow: none; min-height: 24px;
+    border-radius: 6px 6px 0 0; padding: 4px 10px; background-image: none; background-color: transparent;
+    border: 1px solid transparent; border-bottom-width: 0; box-shadow: none; min-height: 24px; margin-top: 4px;
 }
 notebook > header tabs tab:hover { background-color: alpha(@theme_fg_color, 0.07); }
-notebook > header tabs tab:checked { background-color: @theme_base_color; box-shadow: inset 0 2px 0 0 @theme_selected_bg_color; }
+notebook > header tabs tab:checked {
+    background-color: @theme_bg_color; border-color: @borders; border-radius: 8px 8px 0 0; box-shadow: none;
+}
 
 /* ---- status bar */
-statusbar, .voyager-statusbar { border-top: 1px solid @borders; background-color: @theme_bg_color; }
-.voyager-statusbar label { font-size: 0.92em; }
+statusbar, .voyager-statusbar { border-top: 1px solid @borders; background-color: @theme_bg_color; padding: 0 6px; }
+.voyager-statusbar label { font-size: 0.9em; color: alpha(@theme_fg_color, 0.75); }
+.voyager-statusbar button { padding: 0 4px; min-height: 20px; min-width: 20px; }
 
 /* ---- menus */
 menubar { background-color: @theme_bg_color; }
@@ -135,4 +152,30 @@ pub fn apply_font() {
         let name = if chosen.is_empty() { f.clone() } else { Some(chosen) };
         settings.set_gtk_font_name(name.as_deref());
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use gtk::prelude::*;
+
+    /// The CSS parses without errors or warnings (GTK logs those at
+    /// runtime only).
+    #[test]
+    fn css_parses() {
+        let errors = crate::testutil::on_gtk(|| {
+            let provider = gtk::CssProvider::new();
+            let errors = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+            let e = errors.clone();
+            provider.connect_parsing_error(move |_, section, err| {
+                e.borrow_mut().push(format!("line {}: {}", section.start_line() + 1, err));
+            });
+            let loaded = provider.load_from_data(super::CSS.as_bytes());
+            let mut out = errors.take();
+            if let Err(err) = loaded {
+                out.push(err.to_string());
+            }
+            out
+        });
+        assert!(errors.is_empty(), "{errors:?}");
+    }
 }
