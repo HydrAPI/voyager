@@ -3929,6 +3929,14 @@ msgstr "Symbolthema des Systems"
 msgid "Icons:"
 msgstr "Symbole:"
 
+#: src/window/prefs.rs:543
+msgid "For icons closer to Explorer's, install the Win11 icon theme."
+msgstr "Für Symbole näher an denen des Explorers installieren Sie das Symbolthema Win11."
+
+#: src/window/prefs.rs:543
+msgid "Win11 icon theme"
+msgstr "Symbolthema Win11"
+
 #: src/window/prefs.rs:542
 msgid "Show _hidden and backup files"
 msgstr "_Verborgene Dateien und Sicherungsdateien anzeigen"

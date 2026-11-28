@@ -630,6 +630,8 @@ pub fn apply_look() {
             }
         }
     });
+    // The Win11 icon theme's light or dark variant with it.
+    crate::icons::follow_dark();
 }
 
 /// Puts the look on every window (once, at startup).

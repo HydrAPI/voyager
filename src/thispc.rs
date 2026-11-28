@@ -98,8 +98,12 @@ fn win11_name(kind: Kind, volume: Option<&gio::Volume>, fallback: &str) -> Strin
     }
 }
 
-/// Voyager's own icon for a tile in the "windows11" look.
+/// Voyager's own icon for a tile in the "windows11" look; none with the
+/// Win11 icon theme, whose drive icons are closer to Explorer's.
 fn win11_icon(kind: Kind) -> Option<&'static str> {
+    if crate::icons::win11_theme() {
+        return None;
+    }
     match kind {
         Kind::Folder => None,
         Kind::System => Some("voyager-drive-system"),

@@ -4,6 +4,10 @@
 
 use super::*;
 
+/// The Win11 icon theme, suggested under Display → Icons when it isn't
+/// installed (see icons::installed_win11).
+const WIN11_ICONS_URL: &str = "https://github.com/yeyushengfan258/Win11-icon-theme";
+
 impl AppWindow {
     pub(super) fn preferences(self: &Rc<Self>) {
         thread_local! {
@@ -570,6 +574,17 @@ impl AppWindow {
         }
         f.option(&dp, &tr("Icons:"), icons.upcast_ref());
         f.indent(&dp, icons_restart.upcast_ref());
+        if crate::icons::installed_win11().is_empty() {
+            // Its folders, drives and places are closer to Explorer's.
+            let hint = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            let text = gtk::Label::new(Some(&tr("For icons closer to Explorer's, install the Win11 icon theme.")));
+            text.set_xalign(0.0);
+            text.set_line_wrap(true);
+            text.style_context().add_class("dim-label");
+            hint.add(&text);
+            hint.add(&gtk::LinkButton::with_label(WIN11_ICONS_URL, &tr("Win11 icon theme")));
+            f.indent(&dp, hint.upcast_ref());
+        }
         f.head(&dp, &tr("Files"));
         let hid = f.check(&tr("Show _hidden and backup files"));
         hid.set_action_name(Some("win.show-hidden"));

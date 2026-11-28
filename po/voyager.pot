@@ -4032,6 +4032,14 @@ msgstr ""
 msgid "Icons:"
 msgstr ""
 
+#: src/window/prefs.rs:543
+msgid "For icons closer to Explorer's, install the Win11 icon theme."
+msgstr ""
+
+#: src/window/prefs.rs:543
+msgid "Win11 icon theme"
+msgstr ""
+
 #: src/window/prefs.rs:542
 msgid "Show _hidden and backup files"
 msgstr ""

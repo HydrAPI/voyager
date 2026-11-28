@@ -1500,6 +1500,75 @@ mod tests {
 thread_local! {
     /// Whether Voyager's own icons are used (see init_style).
     static OWN_STYLE: Cell<bool> = const { Cell::new(false) };
+    /// The Win11 icon themes installed (see installed_win11), when the
+    /// Icons setting is Windows 11; empty otherwise.
+    static WIN11_THEMES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The Win11 icon theme (github.com/yeyushengfan258/Win11-icon-theme) to
+/// use, from the names of the installed icon themes' folders: "Win11-dark"
+/// for a dark GTK theme, else "Win11"; a colour variant ("Win11-blue-dark",
+/// blue first) only when the plain one isn't there, and the other brightness only when
+/// none of this one is. None without any Win11 theme.
+pub fn pick_win11<S: AsRef<str>>(installed: &[S], dark: bool) -> Option<String> {
+    let win11: Vec<&str> = installed
+        .iter()
+        .map(|n| n.as_ref())
+        .filter(|n| *n == "Win11" || n.starts_with("Win11-"))
+        .collect();
+    let rank = |n: &str, dark: bool| match (n, dark) {
+        ("Win11-dark", true) | ("Win11", false) => 0,
+        ("Win11-light", false) => 1,
+        // What its install.sh installs by default.
+        ("Win11-blue-dark", true) | ("Win11-blue", false) => 2,
+        _ => 3,
+    };
+    let best = |dark: bool| {
+        win11
+            .iter()
+            .filter(|n| n.ends_with("-dark") == dark)
+            .min_by_key(|n| (rank(n, dark), **n))
+            .map(|n| n.to_string())
+    };
+    best(dark).or_else(|| best(!dark))
+}
+
+/// The Win11 icon themes in GTK's icon theme search path ($XDG_DATA_HOME/
+/// icons, ~/.icons, then each of $XDG_DATA_DIRS' icons; gtk-rs 0.18 has
+/// no binding to ask the theme for it): folders named "Win11..." with an
+/// index.theme.
+pub fn installed_win11() -> Vec<String> {
+    let mut dirs = vec![glib::user_data_dir().join("icons"), glib::home_dir().join(".icons")];
+    dirs.extend(glib::system_data_dirs().into_iter().map(|d| d.join("icons")));
+    let mut names: Vec<String> = dirs
+        .iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().join("index.theme").is_file())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.starts_with("Win11"))
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Whether Voyager uses a Win11 icon theme (see init_style): its folders,
+/// drives and places then are the theme's, not Voyager's own.
+pub fn win11_theme() -> bool {
+    WIN11_THEMES.with(|t| !t.borrow().is_empty())
+}
+
+/// Puts the Win11 icon theme for the GTK theme's brightness on Voyager's
+/// GtkSettings, when one is used; again when light or dark changes (see
+/// theme::apply_look).
+pub fn follow_dark() {
+    let pick = WIN11_THEMES.with(|t| pick_win11(&t.borrow(), crate::theme::is_dark()));
+    let (Some(name), Some(settings)) = (pick, gtk::Settings::default()) else { return };
+    if settings.gtk_icon_theme_name().as_deref() != Some(name.as_str()) {
+        settings.set_gtk_icon_theme_name(Some(&name));
+    }
 }
 
 /// The theme names Voyager has its own icons for, and those icons: full
@@ -1604,15 +1673,25 @@ pub fn init_style() {
         if let (Some(theme), Some(dir)) = (gtk::IconTheme::default(), own_icon_dir()) {
             theme.prepend_search_path(dir);
         }
+        // With the Win11 icon theme installed, it's Voyager's theme.
+        WIN11_THEMES.with(|t| *t.borrow_mut() = installed_win11());
+        follow_dark();
     }
     OWN_STYLE.with(|s| s.set(own));
+}
+
+/// Voyager's own icon for `name` as the Icons setting has it: with the
+/// Win11 icon theme, the theme's folders and drives are closer to
+/// Explorer's than Voyager's, so only its Fluent glyphs are used.
+fn own_styled(name: &str) -> Option<&'static str> {
+    own_icon(name).filter(|o| !win11_theme() || !(o.starts_with("voyager-folder") || o.starts_with("voyager-drive")))
 }
 
 /// The icon to show for the theme's icon `name`: Voyager's own one when it
 /// has one and the Icons setting is Windows 11, else `name`.
 pub fn styled(name: &str) -> &str {
     if OWN_STYLE.with(|s| s.get()) {
-        if let Some(own) = own_icon(name) {
+        if let Some(own) = own_styled(name) {
             return own;
         }
     }
@@ -1659,7 +1738,33 @@ fn has_own(own: &str) -> bool {
 /// Voyager's own icon for the first of `names` (a themed icon's, best
 /// first) it has one for.
 fn own_for(names: &[String]) -> Option<&'static str> {
-    names.iter().find_map(|n| own_icon(n))
+    names.iter().find_map(|n| own_styled(n))
+}
+
+/// The Win11 icon theme's full-colour icon for the navigation pane, for
+/// the theme's `name` (with or without "-symbolic"), as Explorer's pane
+/// has them: the special folders' own icons, a house for Home, a PC, the
+/// network and drives. None for what Voyager's own icons stay for.
+fn pane_win11(name: &str) -> Option<&'static str> {
+    let base = name.strip_suffix("-symbolic").unwrap_or(name);
+    Some(match base {
+        "user-home" | "go-home" | "folder-home" => "user-home",
+        "computer" => "computer",
+        "network-workgroup" | "network-server" | "network-wired" | "folder-remote" => "network-workgroup",
+        "user-trash" => "user-trash",
+        "user-trash-full" => "user-trash-full",
+        "user-desktop" | "folder-desktop" => "user-desktop",
+        "folder-documents" => "folder-documents",
+        "folder-download" | "folder-downloads" => "folder-download",
+        "folder-pictures" | "folder-images" => "folder-pictures",
+        "folder-music" => "folder-music",
+        "folder-videos" | "folder-video" => "folder-videos",
+        "folder" | "inode-directory" => "folder",
+        b if b.starts_with("drive-optical") || b.starts_with("media-optical") => "drive-optical",
+        b if b.starts_with("drive-removable-media") || b.starts_with("media-removable") || b.starts_with("media-flash") => "drive-removable-media",
+        b if b.starts_with("drive-") || b.starts_with("media-") => "drive-harddisk",
+        _ => return None,
+    })
 }
 
 /// The navigation pane's own icon for the theme's `name` (with or without
@@ -1678,14 +1783,21 @@ fn pane_own(name: &str) -> Option<&'static str> {
     }
 }
 
-/// The navigation pane's icon for a place's `icon` (often symbolic):
-/// Voyager's own one (see pane_own) when the Icons setting is Windows 11
-/// and the theme finds it; None otherwise.
+/// The navigation pane's icon for a place's `icon` (often symbolic): when
+/// the Icons setting is Windows 11, the Win11 icon theme's full-colour one
+/// (see pane_win11) when it's used and has it, else Voyager's own one (see
+/// pane_own) when the theme finds it; None otherwise.
 pub fn pane_icon(icon: &gio::Icon) -> Option<gio::Icon> {
     if !OWN_STYLE.with(|s| s.get()) {
         return None;
     }
     let themed = icon.downcast_ref::<gio::ThemedIcon>()?;
+    if win11_theme() {
+        let theme = gtk::IconTheme::default()?;
+        if let Some(name) = themed.names().iter().filter_map(|n| pane_win11(n)).find(|n| theme.has_icon(n)) {
+            return Some(gio::ThemedIcon::new(name).upcast());
+        }
+    }
     let own = themed.names().iter().find_map(|n| pane_own(n))?;
     has_own(own).then(|| gio::ThemedIcon::new(own).upcast())
 }
@@ -1720,6 +1832,36 @@ mod style_tests {
         assert_eq!(pane_own("network-workgroup-symbolic"), Some("voyager-network-symbolic"));
         assert_eq!(pane_own("drive-removable-media-usb-symbolic"), Some("voyager-drive-symbolic"));
         assert_eq!(pane_own("text-x-generic"), None);
+    }
+
+    #[test]
+    fn the_win11_theme_is_picked_by_brightness_plain_first() {
+        let all = ["Adwaita", "Win11-blue", "Win11-blue-dark", "Win11", "Win11-dark", "hicolor"];
+        assert_eq!(pick_win11(&all, false).as_deref(), Some("Win11"));
+        assert_eq!(pick_win11(&all, true).as_deref(), Some("Win11-dark"));
+        let colours = ["Win11-red-dark", "Win11-black", "Win11-blue", "Win11-blue-dark", "Win11-red"];
+        assert_eq!(pick_win11(&colours, false).as_deref(), Some("Win11-blue"));
+        assert_eq!(pick_win11(&colours, true).as_deref(), Some("Win11-blue-dark"));
+        // Only one brightness installed: that one rather than none.
+        assert_eq!(pick_win11(&["Win11"], true).as_deref(), Some("Win11"));
+        assert_eq!(pick_win11(&["Win11-dark"], false).as_deref(), Some("Win11-dark"));
+        assert_eq!(pick_win11(&["Adwaita", "Win10Sur", "Windows11"], false), None);
+        assert_eq!(pick_win11::<&str>(&[], true), None);
+    }
+
+    #[test]
+    fn the_pane_gets_win11s_colour_places() {
+        assert_eq!(pane_win11("folder-download-symbolic"), Some("folder-download"));
+        assert_eq!(pane_win11("folder-pictures-symbolic"), Some("folder-pictures"));
+        assert_eq!(pane_win11("user-desktop-symbolic"), Some("user-desktop"));
+        assert_eq!(pane_win11("user-home-symbolic"), Some("user-home"));
+        assert_eq!(pane_win11("computer-symbolic"), Some("computer"));
+        assert_eq!(pane_win11("network-workgroup-symbolic"), Some("network-workgroup"));
+        assert_eq!(pane_win11("drive-removable-media-usb-symbolic"), Some("drive-removable-media"));
+        assert_eq!(pane_win11("media-optical-dvd-symbolic"), Some("drive-optical"));
+        assert_eq!(pane_win11("drive-harddisk-system-symbolic"), Some("drive-harddisk"));
+        assert_eq!(pane_win11("starred-symbolic"), None);
+        assert_eq!(pane_win11("text-x-generic"), None);
     }
 
     #[test]

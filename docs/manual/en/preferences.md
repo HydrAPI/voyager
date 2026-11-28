@@ -24,6 +24,7 @@
 ## Display
 
 - **Language:** Voyager's language (English or German), or the system's. Applies the next time Voyager starts; GTK's own dialogs follow it.
+- **Icons:** Windows 11 (Voyager's own folder and drive icons in Explorer's style, with Fluent glyphs on the buttons) or the system icon theme. With Windows 11 and the [Win11 icon theme](https://github.com/yeyushengfan258/Win11-icon-theme) installed ("Win11" and "Win11-dark", or a colour variant such as "Win11-blue"), Voyager uses that theme for its folders, drives, files and the navigation pane's full-colour places, and the dark variant when your desktop theme is dark; the buttons keep the Fluent glyphs. Without it, a hint under the setting links to it. Applies the next time Voyager starts.
 - **Files:** show hidden and backup files, alternating row colors in the list view and in Rename All, file sizes in IEC units (KiB, MiB, GiB, counted in 1024s, instead of kB, MB, GB), and how dates look: informal ("Today 14:05"), your language's, or ISO (2026-11-20 14:05).
 - **Icon Captions:** what shows under the names in the icon view.
 - **Window:** which bars show, whether the status bar says how many items are hidden, whether the tab bar shows with one tab, text on the toolbar buttons, and which buttons are beside the path bar.

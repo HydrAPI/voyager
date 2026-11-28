@@ -24,6 +24,7 @@
 ## Anzeige
 
 - **Sprache:** Voyagers Sprache (Englisch oder Deutsch) oder die des Systems. Gilt ab dem nächsten Start von Voyager; die eigenen Dialoge von GTK folgen ihr.
+- **Symbole:** Windows 11 (Voyagers eigene Ordner- und Laufwerkssymbole im Stil des Explorers, mit Fluent-Symbolen auf den Schaltflächen) oder das Symbolthema des Systems. Mit Windows 11 und installiertem [Symbolthema Win11](https://github.com/yeyushengfan258/Win11-icon-theme) („Win11“ und „Win11-dark“ oder eine Farbvariante wie „Win11-blue“) nimmt Voyager dessen Symbole für Ordner, Laufwerke, Dateien und die farbigen Orte im Navigationsbereich, bei dunklem Desktop-Thema die dunkle Variante; die Schaltflächen behalten die Fluent-Symbole. Ohne das Thema verweist ein Hinweis unter der Einstellung darauf. Gilt ab dem nächsten Start von Voyager.
 - **Dateien:** verborgene Dateien und Sicherungsdateien anzeigen, abwechselnde Zeilenfarben in der Listenansicht und in Alle umbenennen, Dateigrößen in IEC-Einheiten (KiB, MiB, GiB, in 1024ern gezählt statt kB, MB, GB) und wie Datumsangaben aussehen: umgangssprachlich („Heute 14:05“), die Ihrer Sprache oder ISO (2026-11-20 14:05).
 - **Symbolbeschriftungen:** was unter den Namen in der Symbolansicht steht.
 - **Fenster:** welche Leisten erscheinen, ob die Statusleiste die Anzahl der verborgenen Objekte nennt, ob die Reiterleiste bei einem Reiter erscheint, Text auf den Knöpfen der Werkzeugleiste und welche Knöpfe neben der Pfadleiste stehen.
