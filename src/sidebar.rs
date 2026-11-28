@@ -226,6 +226,10 @@ enum Row {
     Divider(&'static str),
 }
 
+/// How much further in Explorer's navigation pane has the places under
+/// This PC or Network.
+const EXPLORER_INDENT: i32 = 24;
+
 /// Whether the side pane is laid out as Windows 11 Explorer's.
 pub fn explorer_layout() -> bool {
     config::with(|s| s.nav_layout != "sections")
@@ -772,16 +776,23 @@ impl Sidebar {
     fn item_row(self: &Rc<Self>, item: &Item, index: usize) -> gtk::ListBoxRow {
         let row = gtk::ListBoxRow::new();
         row.style_context().add_class("sidebar-row");
-        let hb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        if explorer_layout() {
+        let explorer = explorer_layout();
+        // Explorer: 12 px from the pane's edge (the row's 4 px margin in
+        // the CSS, then 8), the chevron's 16 px column, the 16 px icon and
+        // 12 px to the name.
+        let hb = gtk::Box::new(gtk::Orientation::Horizontal, if explorer { 0 } else { 8 });
+        if explorer {
             // Explorer's tree: a column for the chevrons, children indented.
-            hb.set_margin_start(2 + 16 * i32::from(item.depth));
+            hb.set_margin_start(8 + EXPLORER_INDENT * i32::from(item.depth));
             match item.expander {
                 Some(id) => {
                     let arrow = gtk::Image::from_icon_name(Some(if item.expanded { "pan-down-symbolic" } else { "pan-end-symbolic" }), gtk::IconSize::Menu);
+                    arrow.set_pixel_size(12);
                     arrow.style_context().add_class("dim-label");
                     let chevron = gtk::EventBox::new();
                     chevron.set_visible_window(false);
+                    chevron.set_size_request(16, -1);
+                    chevron.set_margin_end(4);
                     chevron.add(&arrow);
                     chevron.set_tooltip_text(Some(&if item.expanded { tr("Collapse") } else { tr("Expand") }));
                     // The chevron folds; the rest of the row opens the place.
@@ -796,6 +807,7 @@ impl Sidebar {
                 None => {
                     let gap = gtk::Box::new(gtk::Orientation::Horizontal, 0);
                     gap.set_size_request(16, -1);
+                    gap.set_margin_end(4);
                     hb.add(&gap);
                 }
             }
@@ -803,10 +815,14 @@ impl Sidebar {
             // Home has no heading above it: it starts where the headings do.
             hb.set_margin_start(if item.section == "home" { 4 } else { 26 });
         }
-        hb.set_margin_end(4);
+        // The pin ends 12 px from the pane's edge (4 of them the row's).
+        hb.set_margin_end(if explorer { 8 } else { 4 });
         if let Some(icon) = &item.icon {
             let img = gtk::Image::from_gicon(&colored(icon), gtk::IconSize::Menu);
             img.style_context().add_class("sidebar-icon");
+            if explorer {
+                img.set_margin_end(12);
+            }
             hb.add(&img);
         }
         let label = gtk::Label::new(Some(&item.label));
@@ -820,6 +836,9 @@ impl Sidebar {
             let pin_icon: gio::Icon = gio::ThemedIcon::from_names(&["view-pin-symbolic", "pin-symbolic"]).upcast();
             let pin = gtk::Image::from_gicon(&crate::icons::styled_icon(&pin_icon), gtk::IconSize::Menu);
             pin.set_pixel_size(12);
+            if explorer {
+                pin.set_margin_start(8);
+            }
             pin.style_context().add_class("dim-label");
             pin.style_context().add_class("sidebar-pin");
             hb.add(&pin);

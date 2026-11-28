@@ -113,6 +113,9 @@ pub(super) fn list_columns(tree_view: &gtk::TreeView, list_size: &Rc<Cell<i32>>)
     name_col.set_expand(true);
     name_col.set_resizable(true);
     name_col.set_min_width(200);
+    // Explorer's 8 px between the icon and the name, the text's own 2 px
+    // padding included.
+    name_col.set_spacing(6);
     let list_pix = gtk::CellRendererPixbuf::new();
     let list_text = gtk::CellRendererText::new();
     list_text.set_property("ellipsize", pango::EllipsizeMode::End);

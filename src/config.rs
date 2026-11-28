@@ -131,7 +131,8 @@ settings! {
     width: i32 = 1000,
     height: i32 = 650,
     maximized: bool = false,
-    sidebar_width: i32 = 190,
+    /// Explorer's navigation pane is 240 px wide.
+    sidebar_width: i32 = 240,
     show_sidebar: bool = true,
     show_statusbar: bool = true,
     show_toolbar: bool = true,

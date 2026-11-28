@@ -182,6 +182,9 @@ fn win11_palette(dark: bool) -> &'static str {
 @define-color w_menu #2c2c2c;
 @define-color w_menu_border rgba(0,0,0,0.4);
 @define-color w_button #373737;
+@define-color w_secondary rgba(255,255,255,0.786);
+@define-color w_rubberband rgba(0,102,204,0.2);
+@define-color w_rubberband_border #0066cc;
 "#
     } else {
         r#"
@@ -205,6 +208,9 @@ fn win11_palette(dark: bool) -> &'static str {
 @define-color w_menu #f9f9f9;
 @define-color w_menu_border rgba(0,0,0,0.1);
 @define-color w_button #fbfbfb;
+@define-color w_secondary #5d5d5d;
+@define-color w_rubberband rgba(0,102,204,0.2);
+@define-color w_rubberband_border #0066cc;
 "#
     }
 }
@@ -221,13 +227,16 @@ list.voyager-sidebar { background-color: @w_bar; color: @w_text; }
 /// font on top of whatever the GTK theme is (see WIN11_PRIORITY).
 const WIN11_CSS: &str = r#"
 /* ---- base */
+/* Explorer's keyboard focus: a solid 2px rounded line just inside the
+   widget (GTK draws it only after keyboard use), not GTK's dashes. */
+* { outline-style: solid; outline-width: 2px; outline-offset: -2px; outline-color: alpha(@w_text, 0.9); -gtk-outline-radius: 4px; }
 window, window.background, dialog, messagedialog, .background { background-color: @w_bar; color: @w_text; }
 label { text-shadow: none; }
 .dim-label { color: @w_dim; opacity: 1; }
 .view:selected { background-color: @w_item_selected; color: @w_text; }
 button {
     background-image: none; background-color: @w_button; color: @w_text; border: 1px solid @w_border;
-    border-radius: 4px; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; outline-color: alpha(@w_text, 0.6);
+    border-radius: 4px; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; outline-color: alpha(@w_text, 0.9);
 }
 button:hover { background-color: mix(@w_button, @w_text, 0.03); }
 button:active, button:checked { background-color: mix(@w_button, @w_text, 0.06); }
@@ -313,8 +322,8 @@ list.voyager-sidebar row, list.voyager-sidebar row.sidebar-row {
     background-color: transparent; background-image: none; color: @w_text; border: none; box-shadow: none; outline: none;
 }
 list.voyager-sidebar row { padding: 0; }
-list.voyager-sidebar row.sidebar-row { border-radius: 4px; margin: 1px 6px; padding: 2px 4px; min-height: 28px; }
-list.voyager-sidebar row:not(.sidebar-row) { margin: 0 6px; border-radius: 4px; min-height: 32px; }
+list.voyager-sidebar row.sidebar-row { border-radius: 4px; margin: 0 4px; padding: 0; min-height: 32px; }
+list.voyager-sidebar row:not(.sidebar-row) { margin: 0 4px; border-radius: 4px; min-height: 32px; }
 list.voyager-sidebar row:hover, list.voyager-sidebar row.sidebar-row:hover { background-color: @w_hover; }
 list.voyager-sidebar row.sidebar-row:selected, list.voyager-sidebar row.sidebar-row:selected:focus,
 list.voyager-sidebar row.sidebar-row:selected:hover {
@@ -326,7 +335,7 @@ list.voyager-sidebar row.sidebar-row:selected:hover {
 list.voyager-sidebar row label, list.voyager-sidebar row.sidebar-row:selected label,
 list.voyager-sidebar row.sidebar-row:selected image { color: @w_text; }
 list.voyager-sidebar label.sidebar-heading { font-weight: normal; color: @w_text; font-size: 1em; }
-list.voyager-sidebar row image.sidebar-pin, list.voyager-sidebar row.sidebar-row:selected image.sidebar-pin { color: @w_dim; }
+list.voyager-sidebar row image.sidebar-pin, list.voyager-sidebar row.sidebar-row:selected image.sidebar-pin { color: @w_secondary; }
 /* The dividers between the groups: Explorer's 1px line, 6px space above
    and below and 12px in from the sides, the row itself invisible. */
 list.voyager-sidebar row.sidebar-divider, list.voyager-sidebar row.sidebar-divider:hover,
@@ -339,6 +348,16 @@ list.voyager-sidebar row.sidebar-divider separator {
 }
 
 /* ---- file views */
+/* Details rows 28px high (a 16px line, the text cells' 2px padding and
+   4px more above and below), the cells 12px in from the column's edge,
+   no grid lines. */
+treeview.view {
+    -GtkTreeView-vertical-separator: 8; -GtkTreeView-horizontal-separator: 24;
+    -GtkTreeView-grid-line-width: 0; -GtkTreeView-tree-line-width: 0;
+}
+rubberband, .rubberband, treeview.view rubberband, iconview.view rubberband, flowbox rubberband {
+    background-color: @w_rubberband; border: 1px solid @w_rubberband_border; border-radius: 0;
+}
 treeview.view:hover, iconview.view:hover, iconview.view.cell:hover { background-color: @w_item_hover; }
 treeview.view:hover { border-radius: 0; }
 iconview.view:hover, iconview.view.cell:hover { border-radius: 4px; }
@@ -355,11 +374,13 @@ treeview.view:selected:hover, iconview.view:selected:hover, iconview.view.cell:s
 treeview.view.separator { color: @w_border; }
 treeview.view header button {
     background-image: none; background-color: @w_content; color: @w_text; border: none; box-shadow: none;
-    border-right: 1px solid transparent; border-radius: 0; padding: 4px 8px; min-height: 22px;
+    border-right: 1px solid transparent; border-radius: 0; padding: 4px 12px; min-height: 24px;
 }
 treeview.view header button label { color: @w_text; font-weight: normal; }
 treeview.view header button:hover { background-color: @w_content; border-right-color: @w_border; }
 treeview.view header button:active { background-color: @w_pressed; }
+/* The sort arrow: Explorer's small chevron, dimmed. */
+treeview.view header button image { color: @w_secondary; -gtk-icon-transform: scale(0.75); min-width: 12px; min-height: 12px; }
 
 /* ---- This PC */
 label.thispc-heading { font-size: 1.05em; font-weight: 600; color: @w_text; }
@@ -374,7 +395,7 @@ progressbar.thispc-bar progress { min-height: 12px; border-radius: 0; border: no
 progressbar.thispc-bar.critical progress { background-color: #da2a1f; }
 
 /* ---- status bar */
-statusbar, .voyager-statusbar { background-color: @w_bar; color: @w_text; border: none; padding: 0 6px; min-height: 24px; }
+statusbar, .voyager-statusbar { background-color: @w_bar; color: @w_text; border: none; padding: 0 6px 0 12px; min-height: 24px; }
 .voyager-statusbar label { color: @w_text; font-size: 1em; }
 .voyager-statusbar button { background-color: transparent; border-color: transparent; padding: 0 4px; min-height: 20px; min-width: 20px; }
 .voyager-statusbar button:hover { background-color: @w_hover; }
@@ -386,6 +407,7 @@ scrollbar slider {
     background-color: @w_scroll; border: none; border-radius: 3px; margin: 2px;
     min-width: 2px; min-height: 2px;
 }
+scrollbar.overlay-indicator:not(.dragging):not(.hovering) slider { background-color: @w_scroll; border: none; margin: 2px; min-width: 2px; min-height: 2px; }
 scrollbar.vertical slider { min-height: 24px; }
 scrollbar.horizontal slider { min-width: 24px; }
 scrollbar:hover slider, scrollbar.hovering slider, scrollbar.dragging slider { min-width: 6px; min-height: 6px; }
@@ -408,7 +430,11 @@ popover, popover.background {
 }
 popover modelbutton, popover button.model { min-height: 32px; padding: 0 10px; border-radius: 4px; background-color: transparent; color: @w_text; }
 popover modelbutton:hover, popover button.model:hover { background-color: @w_hover; }
-tooltip, tooltip.background { background-color: @w_menu; color: @w_text; border: 1px solid @w_menu_border; border-radius: 4px; }
+tooltip, tooltip.background {
+    background-image: none; background-color: @w_menu; color: @w_text; border: 1px solid @w_border; border-radius: 4px;
+    padding: 4px 8px; box-shadow: none; text-shadow: none;
+}
+tooltip * { padding: 0; }
 tooltip label { color: @w_text; }
 
 /* ---- preferences search */
@@ -611,6 +637,19 @@ mod tests {
         };
         assert_eq!(names(false), names(true));
         assert!(names(false).contains(&"w_accent".to_string()));
+    }
+
+    /// Explorer's sizes: 32 px navigation rows 4 px from the pane's
+    /// sides, 28 px details rows (16 px line, 2 + 4 px above and below),
+    /// a 24 + 8 px header, the 240 px pane.
+    #[test]
+    fn windows11_sizes() {
+        let css = super::win11_css(false, None);
+        assert!(css.contains("list.voyager-sidebar row.sidebar-row { border-radius: 4px; margin: 0 4px; padding: 0; min-height: 32px; }"));
+        assert!(css.contains("-GtkTreeView-vertical-separator: 8;"));
+        assert!(css.contains("padding: 4px 12px; min-height: 24px;"));
+        assert!(css.contains("outline-style: solid; outline-width: 2px; outline-offset: -2px;"));
+        assert_eq!(crate::config::Settings::default().sidebar_width, 240);
     }
 
     /// Explorer's font comes first, the system's after it; none when the
