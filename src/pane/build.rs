@@ -170,13 +170,19 @@ pub(super) fn list_columns(tree_view: &gtk::TreeView, list_size: &Rc<Cell<i32>>)
             _ => None,
         };
         match held {
-            Some(col) => CellLayoutExt::add_attribute(&c, &r, "text", col as i32),
+            Some(col) => {
+                CellLayoutExt::add_attribute(&c, &r, "text", col as i32);
+                CellLayoutExt::set_cell_data_func(&c, &r, Some(Box::new(|_, cell, _, _| secondary_text(cell))));
+            }
             None => {
                 let id = d.id;
                 CellLayoutExt::set_cell_data_func(
                     &c,
                     &r,
-                    Some(Box::new(move |_, cell, m, it| cell.set_property("text", crate::details::list_text(id, m, it)))),
+                    Some(Box::new(move |_, cell, m, it| {
+                        cell.set_property("text", crate::details::list_text(id, m, it));
+                        secondary_text(cell);
+                    })),
                 );
             }
         }
@@ -195,6 +201,7 @@ pub(super) fn list_columns(tree_view: &gtk::TreeView, list_size: &Rc<Cell<i32>>)
     sort_cols.extend(detail_cols.iter().map(|(id, c)| (crate::details::sort_id(id), c.clone())));
     for (_, c) in &sort_cols {
         c.set_clickable(true);
+        sort_header(c);
     }
     ListColumns { name_col, list_pix, list_text, columns_mode, detail_cols, fit_cols, sort_cols }
 }
@@ -225,4 +232,95 @@ pub(super) fn trash_bar() -> gtk::InfoBar {
     trash_bar.set_no_show_all(true);
     trash_bar.content_area().show_all();
     trash_bar
+}
+
+/// Whether the "windows11" look is on (see theme::apply_look).
+pub(super) fn explorer_look() -> bool {
+    config::with(|s| s.look != "system")
+}
+
+/// Explorer's details beside the name (date, type, size...) in its
+/// secondary text color, selected or not; the theme's otherwise.
+fn secondary_text(cell: &gtk::CellRenderer) {
+    if explorer_look() {
+        let c = if crate::theme::is_dark() {
+            gtk::gdk::RGBA::new(1.0, 1.0, 1.0, 0.786)
+        } else {
+            gtk::gdk::RGBA::new(0x5d as f64 / 255.0, 0x5d as f64 / 255.0, 0x5d as f64 / 255.0, 1.0)
+        };
+        cell.set_property("foreground-rgba", c);
+    } else {
+        cell.set_property("foreground-set", false);
+    }
+}
+
+/// A column header as Explorer's: the sort chevron (8 px) centred above
+/// the title, the title on the left (the theme's 12 px padding). The
+/// chevron keeps its room on columns not sorted by, so all titles stay on
+/// one line. With the "system" look GTK's own arrow beside the title, as
+/// set with show_sort.
+fn sort_header(col: &gtk::TreeViewColumn) {
+    let chevron = gtk::Image::from_icon_name(Some("voyager-chevron-up-symbolic"), gtk::IconSize::Menu);
+    chevron.set_pixel_size(8);
+    chevron.set_halign(gtk::Align::Center);
+    chevron.set_opacity(0.0);
+    // Not the size the theme gives GTK's arrow (an image in the header too).
+    let css = gtk::CssProvider::new();
+    let _ = css.load_from_data(b"image { min-width: 8px; min-height: 8px; -gtk-icon-transform: none; }");
+    chevron.style_context().add_provider(&css, gtk::STYLE_PROVIDER_PRIORITY_USER + 1);
+    let label = gtk::Label::new(None);
+    label.set_xalign(0.0);
+    col.bind_property("title", &label, "label").sync_create().build();
+    let header = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    header.set_hexpand(true);
+    header.pack_start(&chevron, false, false, 0);
+    header.pack_start(&label, false, false, 0);
+    header.show_all();
+    col.set_widget(Some(&header));
+    // The look switched in the preferences: the other indicator.
+    let c = col.downgrade();
+    header.connect_style_updated(move |_| {
+        if let Some(c) = c.upgrade() {
+            apply_sort_look(&c);
+        }
+    });
+    apply_sort_look(col);
+}
+
+/// The chevron of a header made by sort_header.
+fn header_chevron(col: &gtk::TreeViewColumn) -> Option<gtk::Image> {
+    let header = col.widget().and_downcast::<gtk::Box>()?;
+    header.children().into_iter().next().and_downcast::<gtk::Image>()
+}
+
+/// Shows on `col`'s header whether the view is sorted by it (`sorted`),
+/// and which way: Explorer's chevron up for ascending, down for
+/// descending, or GTK's arrow with the "system" look.
+pub(super) fn show_sort(col: &gtk::TreeViewColumn, sorted: bool, order: gtk::SortType) {
+    if let Some(chevron) = header_chevron(col) {
+        let icon = if order == gtk::SortType::Descending { "voyager-chevron-down-symbolic" } else { "voyager-chevron-up-symbolic" };
+        if chevron.icon_name().as_deref() != Some(icon) {
+            chevron.set_from_icon_name(Some(icon), gtk::IconSize::Menu);
+        }
+        // The chevron holds the state, for apply_sort_look.
+        chevron.set_opacity(if sorted { 1.0 } else { 0.0 });
+    }
+    if sorted {
+        col.set_sort_order(order);
+    }
+    apply_sort_look(col);
+}
+
+/// Puts the sort state show_sort left on the chevron on the header, as
+/// the look wants it: the chevron, or GTK's arrow.
+fn apply_sort_look(col: &gtk::TreeViewColumn) {
+    let Some(chevron) = header_chevron(col) else { return };
+    let explorer = explorer_look();
+    if chevron.is_visible() != explorer {
+        chevron.set_visible(explorer);
+    }
+    let arrow = !explorer && chevron.opacity() > 0.5;
+    if col.is_sort_indicator() != arrow {
+        col.set_sort_indicator(arrow);
+    }
 }

@@ -68,6 +68,14 @@ impl IconLabel {
         }
     }
 
+    /// Whether selected names are left out of their cells, to be drawn
+    /// whole over the view (Caja, see draw_selected), or drawn in their
+    /// cells like the others, cut to the line limit (Explorer, whose
+    /// selection covers the whole cell).
+    pub fn set_drawn_over(&self, on: bool) {
+        self.imp().drawn_over.set(on);
+    }
+
     /// Draws a selected item's label as Caja does, over what's below: the
     /// whole name (not cut to a few lines) in a rounded box of the selection
     /// color. `area` is the label cell's area in `widget`, `text` what it
@@ -332,6 +340,9 @@ mod imp {
         pub x_shift: Cell<i32>,
         pub drop_target: Cell<bool>,
         pub hidden: Cell<bool>,
+        /// Selected names are drawn whole over the view (Caja), not in
+        /// their cells (see set_drawn_over).
+        pub drawn_over: Cell<bool>,
     }
 
     impl Default for IconLabel {
@@ -345,6 +356,7 @@ mod imp {
                 x_shift: Cell::new(0),
                 drop_target: Cell::new(false),
                 hidden: Cell::new(false),
+                drawn_over: Cell::new(true),
             }
         }
     }
@@ -576,7 +588,8 @@ mod imp {
             // Selected ones are drawn whole over what's below, after the
             // view (IconLabel::draw_selected).
             let text = self.text();
-            if flags.contains(gtk::CellRendererState::SELECTED) || self.drop_target.get() || text.is_empty() {
+            let over = self.drawn_over.get() && (flags.contains(gtk::CellRendererState::SELECTED) || self.drop_target.get());
+            if over || text.is_empty() {
                 return;
             }
             let widget = widget.upcast_ref();

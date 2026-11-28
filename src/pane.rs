@@ -482,6 +482,9 @@ pub struct Pane {
     keyboard_focus: Cell<bool>,
     /// Names are shown in the icon view (not at the smallest size).
     labels_shown: Rc<Cell<bool>>,
+    /// The icon view is laid out as Explorer's (the "windows11" look):
+    /// cells of a set width, small icons beside their names.
+    explorer_icons: Rc<Cell<bool>>,
     /// The icon view's cells are hidden while GTK looks for the item
     /// clicked (see ignore_items_once).
     hit_off: Rc<Cell<bool>>,
@@ -681,6 +684,7 @@ impl Pane {
         let thumb_size = Rc::new(Cell::new(64));
         let icon_columns = Rc::new(Cell::new(1));
         let labels_shown = Rc::new(Cell::new(true));
+        let explorer_icons = Rc::new(Cell::new(false));
         let hit_off = Rc::new(Cell::new(false));
         let drop_path: Rc<RefCell<Option<gtk::TreePath>>> = Rc::default();
         icon_view.pack_start(&icon_pix, false);
@@ -715,6 +719,7 @@ impl Pane {
             let tsz = thumb_size.clone();
             let iv = icon_view.clone();
             let (hit_off, drop_path, image) = (hit_off.clone(), drop_path.clone(), image.clone());
+            let explorer = explorer_icons.clone();
             let fill: CellFill = Rc::new(move |cell, m, it| {
                     cell.set_visible(!hit_off.get());
                     image.set_drop_target(drop_path.borrow().as_ref().is_some_and(|d| m.path(it).as_ref() == Some(d)));
@@ -723,12 +728,17 @@ impl Pane {
                     // picture is made when drawn.
                     let drawn = icons::drawing();
                     if iv.item_orientation() == gtk::Orientation::Horizontal {
-                        image.set_picture(if drawn { row_pixbuf(m, it, lsz.get().min(48)) } else { None });
+                        // Explorer's small icons are 16 px, beside the names.
+                        let size = if explorer.get() { EXPLORER_SMALL } else { lsz.get().min(48) };
+                        image.set_picture(if drawn { row_pixbuf(m, it, size) } else { None });
                         return;
                     }
                     // The thumbnail looked up once, for the room and the picture.
                     let thumb = icon_view_thumb(m, it);
                     let (w, h) = icon_view_dims(thumb.as_ref(), sz.get(), tsz.get());
+                    // Explorer keeps a square box for every picture,
+                    // thumbnails centred in it, so the names line up.
+                    let (w, h) = if explorer.get() { (w.max(sz.get()), h.max(sz.get())) } else { (w, h) };
                     cell.set_fixed_size(w, h);
                     image.set_picture(if drawn { icon_view_pixbuf(m, it, thumb, sz.get(), tsz.get()) } else { None });
             });
@@ -886,6 +896,7 @@ impl Pane {
             icon_columns,
             keyboard_focus: Cell::new(false),
             labels_shown,
+            explorer_icons,
             hit_off,
             drop_path,
             range_anchor: Cell::new(None),
@@ -986,6 +997,22 @@ impl Pane {
             pane.icon_view.connect_size_allocate(move |_, _| {
                 if let Some(p) = w.upgrade() {
                     p.restore_icons_place();
+                }
+            });
+        }
+        {
+            // The look switched in the preferences puts other style
+            // sheets on the screen: the icon view is laid out again for it.
+            let w = Rc::downgrade(&pane);
+            pane.icon_view.connect_style_updated(move |_| {
+                let Some(p) = w.upgrade() else { return };
+                if p.explorer_icons.get() != build::explorer_look() && p.mode.get() != ViewMode::Compact {
+                    let w = Rc::downgrade(&p);
+                    glib::idle_add_local_once(move || {
+                        if let Some(p) = w.upgrade() {
+                            p.apply_zoom();
+                        }
+                    });
                 }
             });
         }
@@ -3426,13 +3453,18 @@ impl Pane {
                 iv.set_column_spacing(4);
                 iv.set_spacing(2);
                 self.labels_shown.set(true);
+                self.explorer_icons.set(false);
+                self.label.set_drawn_over(true);
                 self.captions.borrow_mut().clear();
                 self.image.set_tint(false);
                 self.image.set_x_shift(0);
                 self.label.set_x_shift(0);
                 iv.style_context().remove_class("caja-like");
             }
+            _ if build::explorer_look() => self.explorer_icon_layout(),
             _ => {
+                self.explorer_icons.set(false);
+                self.label.set_drawn_over(true);
                 // Caja's icon view: sizes and spaces grow with the icons (48
                 // px being its 100%), the font doesn't.
                 let size = self.icon_size.get();
@@ -3556,7 +3588,8 @@ impl Pane {
         let iv = &self.icon_view;
         let (bx, by) = iv.convert_widget_to_bin_window_coords(x, y);
         let path = iv.path_at_pos(bx, by)?;
-        if iv.item_orientation() != gtk::Orientation::Vertical {
+        // Explorer's items are their whole cells.
+        if iv.item_orientation() != gtk::Orientation::Vertical || self.explorer_icons.get() {
             return Some(path);
         }
         let (x, y) = (x as f64, y as f64);
@@ -3568,6 +3601,10 @@ impl Pane {
     /// does. The others are unselected again (unless they were before).
     fn trim_rubber_band(&self) {
         let iv = &self.icon_view;
+        // Explorer selects the cells the band touches, as GtkIconView does.
+        if self.explorer_icons.get() {
+            return;
+        }
         let Some((start, before)) = self.band.borrow().clone() else { return };
         let Some(pointer) = iv.display().default_seat().and_then(|s| s.pointer()) else { return };
         let Some(win) = iv.window() else { return };
@@ -3674,8 +3711,79 @@ impl Pane {
         });
     }
 
+    /// Explorer's icon view (the "windows11" look, at 96 dpi): small icons
+    /// laid out as its List, the names beside them in rows of 22 px and
+    /// columns of 200; larger ones in cells of a set width (76 px at 48 px
+    /// icons, the icon's width and 14 more from 96 px up), the name
+    /// centred 2 px below the icon in at most two lines, then "…". The
+    /// selection and the pointer's highlight cover the whole cell (see
+    /// theme.rs), so names aren't boxed as in Caja.
+    fn explorer_icon_layout(&self) {
+        let iv = &self.icon_view;
+        let size = self.icon_size.get();
+        self.explorer_icons.set(true);
+        self.label.set_drawn_over(false);
+        self.image.set_tint(false);
+        self.image.set_x_shift(0);
+        self.label.set_x_shift(0);
+        iv.style_context().remove_class("caja-like");
+        self.labels_shown.set(true);
+        self.captions.borrow_mut().clear();
+        self.label.set_style(2, 0);
+        self.thumb_size.set(size);
+        let xpad = self.icon_text.padding().0;
+        if size <= 24 {
+            iv.set_item_orientation(gtk::Orientation::Horizontal);
+            self.icon_pix.set_fixed_size(EXPLORER_SMALL, EXPLORER_SMALL);
+            CellRendererExt::set_alignment(&self.icon_pix, 0.5, 0.5);
+            CellRendererExt::set_alignment(&self.icon_text, 0.0, 0.5);
+            self.icon_text.set_xalign(0.0);
+            self.icon_text.set_property("alignment", pango::Alignment::Left);
+            self.icon_text.set_property("wrap-width", -1);
+            self.icon_text.set_property("ellipsize", pango::EllipsizeMode::End);
+            self.icon_text.set_property("width-chars", -1);
+            self.icon_text.set_property("max-width-chars", -1);
+            self.icon_text.set_padding(xpad, 0);
+            // 200 px columns: the item's width and its padding on both
+            // sides; rows of 22 px: the 16 px icon and 3 px above and below.
+            let padding = 3;
+            iv.set_item_padding(padding);
+            iv.set_item_width(-1);
+            iv.set_item_width(200 - 2 * padding);
+            iv.set_row_spacing(0);
+            iv.set_column_spacing(2);
+            iv.set_spacing(6);
+            IconViewExt::set_margin(iv, 6);
+            return;
+        }
+        iv.set_item_orientation(gtk::Orientation::Vertical);
+        CellRendererExt::set_alignment(&self.icon_pix, 0.5, 0.5);
+        CellRendererExt::set_alignment(&self.icon_text, 0.5, 0.0);
+        self.icon_text.set_xalign(0.5);
+        self.icon_text.set_property("alignment", pango::Alignment::Center);
+        self.icon_text.set_property("ellipsize", pango::EllipsizeMode::None);
+        self.icon_text.set_property("width-chars", -1);
+        self.icon_text.set_property("max-width-chars", -1);
+        self.icon_text.set_property("wrap-mode", pango::WrapMode::WordChar);
+        self.icon_text.set_padding(xpad, 0);
+        let padding = 4;
+        let item_width = explorer_cell_width(size) - 2 * padding;
+        self.icon_text.set_property("wrap-width", item_width - 2 * xpad);
+        iv.set_item_padding(padding);
+        iv.set_item_width(-1);
+        iv.set_item_width(item_width);
+        iv.set_row_spacing(2);
+        iv.set_column_spacing(2);
+        iv.set_spacing(2);
+        IconViewExt::set_margin(iv, 6);
+        self.fitted_width.set(0);
+        self.fit_icon_columns();
+    }
+
     /// Caja's columns in the icon view: as many as fit at 155 px (with 48
     /// px icons), sharing the width out evenly (caja-icon-container.c).
+    /// Explorer's cells keep their width (see explorer_icon_layout): only
+    /// how many columns fit is counted.
     fn fit_icon_columns(&self) {
         let iv = &self.icon_view;
         let width = iv.allocated_width();
@@ -3687,6 +3795,12 @@ impl Pane {
             return;
         }
         self.fitted_width.set(full);
+        if self.explorer_icons.get() {
+            let pitch = iv.item_width() + 2 * iv.item_padding() + iv.column_spacing();
+            let room = width - 2 * IconViewExt::margin(iv) + iv.column_spacing();
+            self.icon_columns.set((room / pitch.max(1)).max(1));
+            return;
+        }
         // As caja-icon-container.c: columns of at least 155 (at 48 px icons)
         // in the width (less 6 px), each a unit narrower than its share.
         let scale = self.icon_size.get() as f64 / 48.0;
@@ -3726,7 +3840,7 @@ impl Pane {
     /// does (their own cells leave them out), and the keyboard's focus.
     fn draw_whole_labels(&self, cr: &gtk::cairo::Context) {
         let iv = &self.icon_view;
-        if iv.item_orientation() != gtk::Orientation::Vertical || !self.labels_shown.get() {
+        if iv.item_orientation() != gtk::Orientation::Vertical || !self.labels_shown.get() || self.explorer_icons.get() {
             return;
         }
         let Some(model) = iv.model() else { return };
@@ -3869,10 +3983,7 @@ impl Pane {
         self.store.set_sort_column_id(gtk::SortColumn::Index((id + 1) % crate::details::sort_count()), order);
         self.store.set_sort_column_id(gtk::SortColumn::Index(id), order);
         for (cid, col) in &self.sort_cols {
-            col.set_sort_indicator(*cid == id);
-            if *cid == id {
-                col.set_sort_order(order);
-            }
+            build::show_sort(col, *cid == id, order);
         }
     }
 
@@ -4654,6 +4765,16 @@ fn icon_view_thumb(m: &gtk::TreeModel, it: &gtk::TreeIter) -> Option<(String, (i
     Some((thumb.to_string(), (head.width, head.height), shadow))
 }
 
+/// Explorer's small icons (beside the names), in px.
+const EXPLORER_SMALL: i32 = 16;
+
+/// The width of Explorer's icon cells for icons of `size` px, padding
+/// included: 76 at 48 px (medium), 110 at 96 (large), 270 at 256 (extra
+/// large).
+fn explorer_cell_width(size: i32) -> i32 {
+    (size + 14).max(76)
+}
+
 /// The room an item's picture takes in the icon view, as in Caja: its
 /// thumbnail with a shadow (longest side `thumb_size`) if it has one, else
 /// its icon (`size`).
@@ -4785,6 +4906,14 @@ fn selected_text(sel: &[(bool, u64)]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// Explorer's cell widths at 96 dpi: medium, large and extra large icons.
+    #[test]
+    fn explorer_cells() {
+        assert_eq!(super::explorer_cell_width(48), 76);
+        assert_eq!(super::explorer_cell_width(96), 110);
+        assert_eq!(super::explorer_cell_width(256), 270);
+    }
+
     #[test]
     fn search_results_after_moves() {
         let went: HashMap<&str, Option<&str>> =
