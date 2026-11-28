@@ -666,6 +666,11 @@ impl AppWindow {
         loc_toggle.add(&gtk::Image::from_icon_name(Some("document-edit-symbolic"), gtk::IconSize::Button));
         loc_toggle.set_tooltip_text(Some(&tr("Toggle between button and text-based location bar (Ctrl+L)")));
         loc_toggle.set_focus_on_click(false);
+        // Explorer has no edit button: a click on the address field's empty
+        // part switches to the text field (see the path viewport's signal).
+        // The toggle stays as the text mode's state, hidden.
+        loc_toggle.set_no_show_all(true);
+        loc_toggle.set_visible(false);
         // The path (edit toggle + breadcrumbs or text) is one item that the
         // button groups can be dragged to either side of.
         let path_area = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -677,6 +682,9 @@ impl AppWindow {
         let path_scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
         path_scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
         path_scroll.add(&path_box);
+        if let Some(vp) = path_scroll.child() {
+            vp.add_events(gdk::EventMask::BUTTON_PRESS_MASK);
+        }
         path_scroll.set_hexpand(true);
         path_scroll.style_context().add_class("voyager-address");
         let location_entry = gtk::Entry::new();
@@ -1602,22 +1610,24 @@ impl AppWindow {
                     return glib::Propagation::Proceed;
                 }
                 let Some(s) = w.upgrade() else { return glib::Propagation::Proceed };
-                let Some(p) = s.current_pane() else { return glib::Propagation::Proceed };
-                let menu = gtk::Menu::new();
-                for (i, f) in p.history_back().iter().take(15).enumerate() {
-                    let item = gtk::MenuItem::with_label(&f.title());
-                    let pw = Rc::downgrade(&p);
-                    item.connect_activate(move |_| {
-                        if let Some(p) = pw.upgrade() {
-                            p.go_back_n(i + 1);
-                        }
-                    });
-                    menu.append(&item);
-                }
-                menu.show_all();
-                menu.set_attach_widget(Some(b));
-                menu.popup_at_widget(b, gdk::Gravity::SouthWest, gdk::Gravity::NorthWest, Some(ev));
+                s.popup_history(b.upcast_ref(), gdk::Gravity::SouthWest, gdk::Gravity::NorthWest, Some(ev));
                 glib::Propagation::Stop
+            });
+        }
+        // A click on the address field's empty part (not on a folder or a
+        // chevron) switches to the text field, as in Explorer.
+        if let Some(vp) = self.path_scroll.child().and_then(|c| c.downcast::<gtk::Viewport>().ok()) {
+            let w = w.clone();
+            vp.connect_button_press_event(move |vp, ev| {
+                if ev.button() != 1 || ev.event_type() != gdk::EventType::ButtonPress {
+                    return glib::Propagation::Proceed;
+                }
+                let own = ev.window().is_some_and(|win| Some(&win) == vp.bin_window().as_ref() || Some(&win) == vp.view_window().as_ref());
+                if let (true, Some(s)) = (own, w.upgrade()) {
+                    s.show_location_entry(None);
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
             });
         }
         for nb in [self.notebook.clone(), self.notebook2.clone()] {
@@ -2749,12 +2759,21 @@ impl AppWindow {
         let home = util::home_file();
         let mut active_btn = None;
         let crumbs = self.crumbs.borrow().clone();
+        // Explorer's address starts with the location's icon and a chevron
+        // listing the top places.
+        {
+            let icon = crumb_icon(f, &home).unwrap_or("folder");
+            let img = gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Menu);
+            img.style_context().add_class("voyager-address-icon");
+            self.path_box.pack_start(&img, false, false, 0);
+            self.path_box.pack_start(&self.chevron(None), false, false, 0);
+        }
         for c in crumbs.iter() {
             let b = gtk::ToggleButton::new();
             // Caja's classes: the theme pads them as buttons with text.
             b.style_context().add_class("text-button");
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-            let (icon, label) = if c.uri() == "computer:///" {
+            let (_, label) = if c.uri() == "computer:///" {
                 (Some("computer-symbolic"), tr("This PC"))
             } else if c.uri() == "network:///" {
                 (Some("network-workgroup-symbolic"), tr("Network"))
@@ -2775,10 +2794,6 @@ impl AppWindow {
             } else {
                 (None, util::display_name(c))
             };
-            if let Some(i) = icon {
-                b.style_context().add_class("image-button");
-                bx.pack_start(&gtk::Image::from_icon_name(Some(i), gtk::IconSize::Menu), false, false, 0);
-            }
             let l = gtk::Label::new(Some(&label));
             l.set_ellipsize(pango::EllipsizeMode::Middle);
             l.set_max_width_chars(28);
@@ -2894,15 +2909,27 @@ impl AppWindow {
                     }
                 });
             }
-            // A chevron between the folders, as Explorer's address bar.
-            if !self.path_box.children().is_empty() {
-                let chevron = gtk::Image::from_icon_name(Some("go-next-symbolic"), gtk::IconSize::Menu);
-                chevron.style_context().add_class("voyager-chevron");
-                chevron.set_opacity(0.6);
-                self.path_box.pack_start(&chevron, false, false, 0);
-            }
             self.path_box.pack_start(&b, false, false, 0);
+            // After each folder a chevron listing its subfolders, as in
+            // Explorer's address bar.
+            self.path_box.pack_start(&self.chevron(Some(c.clone())), false, false, 0);
         }
+        // The recent locations, at the field's right end.
+        let recent = gtk::Button::new();
+        recent.add(&gtk::Image::from_icon_name(Some("pan-down-symbolic"), gtk::IconSize::Menu));
+        recent.set_relief(gtk::ReliefStyle::None);
+        recent.set_focus_on_click(false);
+        recent.set_tooltip_text(Some(&tr("Recent locations")));
+        recent.style_context().add_class("voyager-address-recent");
+        {
+            let w = Rc::downgrade(self);
+            recent.connect_clicked(move |b| {
+                if let Some(s) = w.upgrade() {
+                    s.popup_history(b.upcast_ref(), gdk::Gravity::SouthEast, gdk::Gravity::NorthEast, None);
+                }
+            });
+        }
+        self.path_box.pack_end(&recent, false, false, 0);
         self.path_box.show_all();
         if let Some(b) = active_btn {
             let sw = self.path_scroll.clone();
@@ -2924,6 +2951,75 @@ impl AppWindow {
                 }
             });
         }
+    }
+
+    /// A chevron of the address: lists `dir`'s subfolders (with None, the
+    /// top places) and goes to the one picked.
+    fn chevron(self: &Rc<Self>, dir: Option<gio::File>) -> gtk::Button {
+        let b = gtk::Button::new();
+        b.add(&gtk::Image::from_icon_name(Some("pan-end-symbolic"), gtk::IconSize::Menu));
+        b.set_relief(gtk::ReliefStyle::None);
+        b.set_focus_on_click(false);
+        b.style_context().add_class("voyager-chevron");
+        let w = Rc::downgrade(self);
+        b.connect_clicked(move |b| {
+            let Some(s) = w.upgrade() else { return };
+            let menu = gtk::Menu::new();
+            let entries: Vec<(String, gio::File)> = match &dir {
+                None => vec![
+                    (tr("Home"), util::home_file()),
+                    (tr("This PC"), gio::File::for_uri("computer:///")),
+                    (tr("Network"), gio::File::for_uri("network:///")),
+                    (tr("Trash"), gio::File::for_uri("trash:///")),
+                ],
+                Some(d) if d.uri() == "computer:///" => vec![(tr("Home"), util::home_file()), (tr("File System"), gio::File::for_path("/"))],
+                Some(d) => subfolders(d),
+            };
+            if entries.is_empty() {
+                let item = gtk::MenuItem::with_label(&tr("No subfolders"));
+                item.set_sensitive(false);
+                menu.append(&item);
+            }
+            for (name, f) in entries {
+                let item = gtk::MenuItem::with_label(&name);
+                let w = Rc::downgrade(&s);
+                item.connect_activate(move |_| {
+                    if let Some(s) = w.upgrade() {
+                        s.go(&f);
+                    }
+                });
+                menu.append(&item);
+            }
+            menu.show_all();
+            menu.set_attach_widget(Some(b));
+            menu.popup_at_widget(b, gdk::Gravity::SouthWest, gdk::Gravity::NorthWest, None);
+        });
+        b
+    }
+
+    /// The back history (recent locations) as a menu under `w`.
+    fn popup_history(&self, w: &gtk::Widget, wa: gdk::Gravity, ma: gdk::Gravity, ev: Option<&gdk::Event>) {
+        let Some(p) = self.current_pane() else { return };
+        let menu = gtk::Menu::new();
+        let back = p.history_back();
+        if back.is_empty() {
+            let item = gtk::MenuItem::with_label(&tr("No recent locations"));
+            item.set_sensitive(false);
+            menu.append(&item);
+        }
+        for (i, f) in back.iter().take(15).enumerate() {
+            let item = gtk::MenuItem::with_label(&f.title());
+            let pw = Rc::downgrade(&p);
+            item.connect_activate(move |_| {
+                if let Some(p) = pw.upgrade() {
+                    p.go_back_n(i + 1);
+                }
+            });
+            menu.append(&item);
+        }
+        menu.show_all();
+        menu.set_attach_widget(Some(w));
+        menu.popup_at_widget(w, wa, ma, ev);
     }
 
     fn search_open(&self) -> bool {
@@ -2992,7 +3088,6 @@ impl AppWindow {
 
     fn apply_path_mode(&self) {
         let text = config::with(|s| s.path_as_text);
-        self.loc_toggle.set_visible(!text);
         if self.search_open() {
             return;
         }
@@ -3959,6 +4054,33 @@ fn shortcut_target(uri: &str) -> Option<gio::File> {
     let is_shortcut = matches!(info.file_type(), gio::FileType::Shortcut | gio::FileType::Mountable) || uri.starts_with("network:///");
     let target = info.attribute_string("standard::target-uri")?;
     is_shortcut.then(|| gio::File::for_uri(&target))
+}
+
+/// The icon a location shows at the address's start (None: a plain folder).
+fn crumb_icon(c: &gio::File, home: &gio::File) -> Option<&'static str> {
+    match c.uri().as_str() {
+        "computer:///" => Some("computer"),
+        "network:///" => Some("network-workgroup"),
+        "trash:///" => Some("user-trash"),
+        _ if c.equal(home) => Some("user-home"),
+        _ if c.parent().is_none() => Some(if c.is_native() { "drive-harddisk" } else { "folder-remote" }),
+        _ => None,
+    }
+}
+
+/// `dir`'s visible subfolders by name, for an address chevron's menu.
+fn subfolders(dir: &gio::File) -> Vec<(String, gio::File)> {
+    let mut out = vec![];
+    let attrs = "standard::name,standard::display-name,standard::type,standard::is-hidden,standard::is-backup";
+    let Ok(en) = dir.enumerate_children(attrs, gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE) else { return out };
+    while let Ok(Some(info)) = en.next_file(gio::Cancellable::NONE) {
+        if info.file_type() != gio::FileType::Directory || info.is_hidden() || info.is_backup() {
+            continue;
+        }
+        out.push((info.display_name().to_string(), dir.child(info.name())));
+    }
+    out.sort_by_cached_key(|(n, _)| n.to_lowercase());
+    out
 }
 
 fn location_text(f: &gio::File) -> String {

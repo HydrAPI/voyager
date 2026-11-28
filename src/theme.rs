@@ -136,6 +136,12 @@ statusbar, .voyager-statusbar { border-top: 1px solid @borders; background-color
 menubar { background-color: @theme_bg_color; }
 menubar > menuitem { padding: 3px 8px; }
 menuitem:hover { background-color: alpha(@theme_selected_bg_color, 0.24); color: @theme_fg_color; }
+
+/* ---- address field: location icon, chevrons, recent locations */
+.voyager-address-icon { margin: 0 4px 0 6px; }
+scrolledwindow.voyager-address button.voyager-chevron { padding: 0 1px; min-width: 14px; margin: 2px -1px; }
+scrolledwindow.voyager-address button.voyager-chevron image { -gtk-icon-transform: scale(0.75); opacity: 0.6; }
+scrolledwindow.voyager-address button.voyager-address-recent { padding: 0 4px; min-width: 16px; }
 "#;
 
 /// Puts the look on every window (once, at startup).

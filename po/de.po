@@ -4651,3 +4651,12 @@ msgstr "Standard"
 
 msgid "Sizes in the list view:"
 msgstr "Größen in der Listenansicht:"
+
+msgid "Recent locations"
+msgstr "Zuletzt besuchte Orte"
+
+msgid "No recent locations"
+msgstr "Keine zuletzt besuchten Orte"
+
+msgid "No subfolders"
+msgstr "Keine Unterordner"
