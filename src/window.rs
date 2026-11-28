@@ -311,7 +311,24 @@ fn title_tab(pane: &Rc<Pane>, nb: &gtk::Notebook, page: &gtk::Widget, selected: 
         ev.style_context().add_class("voyager-selected");
     }
     let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    bx.pack_start(&gtk::Image::from_icon_name(Some("folder"), gtk::IconSize::Menu), false, false, 0);
+    // The location's icon, as the address field has it (This PC, Home, ...).
+    let icon = gtk::Image::new();
+    let set_icon = {
+        let (wp, icon) = (Rc::downgrade(pane), icon.downgrade());
+        move || {
+            if let (Some(p), Some(icon)) = (wp.upgrade(), icon.upgrade()) {
+                let name = crumb_icon(&p.current(), &util::home_file()).unwrap_or("folder");
+                icon.set_from_icon_name(Some(name), gtk::IconSize::Menu);
+            }
+        }
+    };
+    set_icon();
+    // The pane sets its label and tooltip whenever its location changes.
+    for prop in ["label", "tooltip-text"] {
+        let set_icon = set_icon.clone();
+        pane.tab_label.connect_notify_local(Some(prop), move |_, _| set_icon());
+    }
+    bx.pack_start(&icon, false, false, 0);
     let label = gtk::Label::new(None);
     label.set_ellipsize(pango::EllipsizeMode::End);
     label.set_xalign(0.0);
@@ -420,7 +437,6 @@ pub struct AppWindow {
     ops_pop: gtk::Popover,
     path_box: gtk::Box,
     path_scroll: gtk::ScrolledWindow,
-    crumbs: RefCell<Vec<gio::File>>,
     location_entry: gtk::Entry,
     loc_stack: gtk::Stack,
     search_field: gtk::Entry,
@@ -955,7 +971,6 @@ impl AppWindow {
             ops_pop,
             path_box,
             path_scroll,
-            crumbs: RefCell::new(vec![]),
             location_entry,
             loc_stack,
             search_field,
@@ -2760,32 +2775,12 @@ impl AppWindow {
     // ================================================================ path bar
 
     fn update_crumbs(self: &Rc<Self>, f: &gio::File) {
-        // Keep deeper crumbs if we moved to an ancestor in the same chain.
-        let keep = self.crumbs.borrow().iter().any(|c| c.equal(f));
-        if !keep {
-            let mut chain = vec![];
-            let home = util::home_file();
-            let mut cur = Some(f.clone());
-            while let Some(c) = cur {
-                chain.push(c.clone());
-                if c.equal(&home) {
-                    break;
-                }
-                cur = c.parent();
-            }
-            // Explorer's address starts at This PC.
-            if f.is_native() {
-                chain.push(gio::File::for_uri("computer:///"));
-            }
-            chain.reverse();
-            *self.crumbs.borrow_mut() = chain;
-        }
         for c in self.path_box.children() {
             self.path_box.remove(&c);
         }
         let home = util::home_file();
         let mut active_btn = None;
-        let crumbs = self.crumbs.borrow().clone();
+        let crumbs = crumb_chain(f, &home);
         // Explorer's address starts with the location's icon and a chevron
         // listing the top places.
         {
@@ -4084,6 +4079,26 @@ fn shortcut_target(uri: &str) -> Option<gio::File> {
 }
 
 /// The icon a location shows at the address's start (None: a plain folder).
+/// The locations the address field shows for `f`: from This PC (for local
+/// files) or the top of its file system down to `f` itself, as in Explorer.
+/// Unlike Nautilus, nothing below `f` is kept after going up to it.
+fn crumb_chain(f: &gio::File, home: &gio::File) -> Vec<gio::File> {
+    let mut chain = vec![];
+    let mut cur = Some(f.clone());
+    while let Some(c) = cur {
+        chain.push(c.clone());
+        if c.equal(home) {
+            break;
+        }
+        cur = c.parent();
+    }
+    if f.is_native() {
+        chain.push(gio::File::for_uri("computer:///"));
+    }
+    chain.reverse();
+    chain
+}
+
 fn crumb_icon(c: &gio::File, home: &gio::File) -> Option<&'static str> {
     match c.uri().as_str() {
         "computer:///" => Some("computer"),
@@ -4183,6 +4198,18 @@ fn parse_location(text: &str, base: Option<gio::File>) -> gio::File {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crumbs_end_at_the_current_location() {
+        let home = gio::File::for_path("/home/u");
+        let uris = |f: &gio::File| crumb_chain(f, &home).iter().map(|c| c.uri().to_string()).collect::<Vec<_>>();
+        let pictures = gio::File::for_path("/home/u/Pictures");
+        assert_eq!(uris(&pictures), ["computer:///", "file:///home/u", "file:///home/u/Pictures"]);
+        // Up from Pictures: Home is the last crumb, Pictures isn't kept.
+        assert_eq!(uris(&home), ["computer:///", "file:///home/u"]);
+        assert_eq!(uris(&gio::File::for_uri("computer:///")), ["computer:///"]);
+        assert_eq!(uris(&gio::File::for_path("/etc")), ["computer:///", "file:///", "file:///etc"]);
+    }
 
     #[test]
     fn explorer_icon_layouts_match_the_nearest_size() {

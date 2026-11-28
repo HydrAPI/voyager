@@ -4727,7 +4727,8 @@ fn selected_text(sel: &[(bool, u64)]) -> String {
     if files.is_empty() {
         fill(&trn("{n} item selected", "{n} items selected", n as u64), &[("n", &n)])
     } else {
-        let size = util::format_size(files.iter().sum());
+        // Explorer's "148 KB" with the Windows size format, as the list has it.
+        let size = util::list_size(files.iter().sum());
         fill(&trn("{n} item selected  {size}", "{n} items selected  {size}", n as u64), &[("n", &n), ("size", &size)])
     }
 }
@@ -4756,7 +4757,9 @@ mod tests {
 
     #[test]
     fn selection_in_the_status_bar() {
-        let kb = util::format_size;
+        let kb = util::list_size;
+        // With the Windows size format (the default): Explorer's whole KB.
+        assert_eq!(selected_text(&[(false, 148_900)]), "1 item selected  146 KB");
         // Folders and files together: one count, the files' size, no parentheses.
         let mixed = [(true, 0), (true, 0), (true, 0), (false, 100_000), (false, 48_900)];
         assert_eq!(selected_text(&mixed), format!("5 items selected  {}", kb(148_900)));
