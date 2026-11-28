@@ -4320,6 +4320,9 @@ impl Pane {
         if self.loading.get() && sel.is_empty() {
             return fill(&trn("Loading… {n} item", "Loading… {n} items", visible as u64), &[("n", &visible)]) + &listed;
         }
+        // Explorer's shape: "13 items   |   1 item selected  16.6 KB".
+        let count = fill(&trn("{n} item", "{n} items", visible as u64), &[("n", &visible)]);
+        let with_count = |t: String| format!("{count}    |    {t}");
         match sel.len() {
             0 => {
                 let mut s = fill(&trn("{n} item", "{n} items", visible as u64), &[("n", &visible)]);
@@ -4334,20 +4337,20 @@ impl Pane {
                     let n = self.index.borrow().get(&r.uri).map(|it| {
                         self.store.gv::<String>(it, COL_SIZE_TEXT as i32)
                     });
-                    match n {
+                    with_count(match n {
                         // TRANSLATORS: {count} is a folder's number of items: "12 items".
                         Some(t) if !t.is_empty() => fill(&tr("“{name}” selected (containing {count})"), &[("name", &r.name), ("count", &t)]),
                         _ => fill(&tr("“{name}” selected"), &[("name", &r.name)]),
-                    }
+                    })
                 } else {
-                    fill(&tr("“{name}” selected ({size})"), &[("name", &r.name), ("size", &util::format_size(r.size))])
+                    with_count(fill(&tr("1 item selected  {size}"), &[("size", &util::format_size(r.size))]))
                 }
             }
             n => {
                 let dirs = sel.iter().filter(|r| r.is_dir).count();
                 let files = n - dirs;
                 let bytes: u64 = sel.iter().filter(|r| !r.is_dir).map(|r| r.size).sum();
-                match (dirs, files) {
+                with_count(match (dirs, files) {
                     (0, f) => fill(&trn("{n} item selected ({size})", "{n} items selected ({size})", f as u64), &[("n", &f), ("size", &util::format_size(bytes))]),
                     (d, 0) => fill(&trn("{n} folder selected", "{n} folders selected", d as u64), &[("n", &d)]),
                     // TRANSLATORS: the two parts of "2 folders selected, 3 other items selected (1.2 MB)".
@@ -4359,7 +4362,7 @@ impl Pane {
                             ("size", &util::format_size(bytes)),
                         ],
                     ),
-                }
+                })
             }
         }
     }

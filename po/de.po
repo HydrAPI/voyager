@@ -4596,3 +4596,16 @@ msgstr "Dateitypen:"
 #: src/window/prefs.rs:2291
 msgid "Name _patterns:"
 msgstr "Namens_muster:"
+
+#. TRANSLATORS: the search box's placeholder; {name} is the folder.
+msgid "Search {name}"
+msgstr "{name} durchsuchen"
+
+msgid "Details"
+msgstr "Details"
+
+msgid "Large icons"
+msgstr "Große Symbole"
+
+msgid "1 item selected  {size}"
+msgstr "1 Element ausgewählt  {size}"

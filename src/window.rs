@@ -351,6 +351,8 @@ pub struct AppWindow {
     location_entry: gtk::Entry,
     loc_stack: gtk::Stack,
     search_field: gtk::Entry,
+    /// Explorer's search box at the right end of the address row.
+    quick_search: gtk::Entry,
     /// The pane and folder the search bar was opened for (Ctrl+F, the
     /// toolbar's search button) while it's shown without results: as in
     /// Caja it goes away when that pane goes elsewhere.
@@ -475,6 +477,9 @@ impl AppWindow {
         search_btn.set_relief(gtk::ReliefStyle::None);
         search_btn.set_tooltip_text(Some(&tr("Search documents and folders by name")));
         search_btn.set_focus_on_click(false);
+        // The search box in the address row replaces it; Ctrl+F still opens the bar.
+        search_btn.set_no_show_all(true);
+        search_btn.set_visible(false);
         let new_btn = tbtn("folder-new-symbolic", &tr("Create a new folder"), "win.new-folder", Some(&tr("New")), true);
         toolbar.pack_start(&new_btn, false, false, 0);
         toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
@@ -618,6 +623,11 @@ impl AppWindow {
             view_box.pack_start(&b, false, false, 0);
         }
         locbar.pack_start(&view_box, false, false, 3);
+        // Explorer's search box: always there, a quarter of the row.
+        let quick_search = gtk::Entry::new();
+        quick_search.set_width_chars(28);
+        quick_search.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some("edit-find-symbolic"));
+        locbar.pack_start(&quick_search, false, false, 3);
         let split_btn = gtk::ToggleButton::new();
         split_btn.add(&gtk::Image::from_icon_name(Some("view-dual-symbolic"), gtk::IconSize::Button));
         split_btn.set_action_name(Some("win.split-view"));
@@ -763,6 +773,20 @@ impl AppWindow {
         status.set_ellipsize(pango::EllipsizeMode::End);
         status.set_margin_start(6);
         statusbar.pack_start(&status, true, true, 0);
+        // Explorer's two view buttons at the bottom right.
+        let status_views = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        status_views.style_context().add_class("linked");
+        for (icon, target, tip) in [("view-list-symbolic", "list", tr("Details")), ("view-grid-symbolic", "icon", tr("Large icons"))] {
+            let b = gtk::ToggleButton::new();
+            b.add(&gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Menu));
+            b.set_relief(gtk::ReliefStyle::None);
+            b.set_action_name(Some("win.view-mode"));
+            b.set_action_target_value(Some(&target.to_variant()));
+            b.set_tooltip_text(Some(&tip));
+            b.set_focus_on_click(false);
+            status_views.pack_start(&b, false, false, 0);
+        }
+        statusbar.pack_end(&status_views, false, false, 0);
 
         let menubar_model = gio::Menu::new();
         let bookmarks_menu = gio::Menu::new();
@@ -794,6 +818,7 @@ impl AppWindow {
             location_entry,
             loc_stack,
             search_field,
+            quick_search,
             search_pane: RefCell::new(None),
             search_btn,
             search_syncing: Cell::new(false),
@@ -1544,6 +1569,28 @@ impl AppWindow {
                     p.reload();
                 } else {
                     p.start_search(&text);
+                }
+            });
+        }
+        {
+            let w = w.clone();
+            self.quick_search.connect_activate(move |e| {
+                let Some(s) = w.upgrade() else { return };
+                let text = e.text();
+                let Some(p) = s.current_pane() else { return };
+                if text.is_empty() {
+                    return;
+                }
+                if p.is_searching() {
+                    p.set_search_text(&text);
+                    p.reload();
+                } else {
+                    p.start_search(&text);
+                }
+            });
+            self.quick_search.connect_icon_release(|e, pos, _| {
+                if pos == gtk::EntryIconPosition::Secondary {
+                    e.emit_activate();
                 }
             });
             self.search_field.connect_icon_release(|e, pos, _| {
@@ -2395,6 +2442,13 @@ impl AppWindow {
         self.sync_search(pane);
         let f = pane.current();
         self.window.set_title(&pane.title());
+        if pane.search_text().is_none() {
+            // TRANSLATORS: the search box's placeholder; {name} is the folder.
+            self.quick_search.set_placeholder_text(Some(&fill(&tr("Search {name}"), &[("name", &pane.title())])));
+            if !self.quick_search.has_focus() {
+                self.quick_search.set_text("");
+            }
+        }
         self.update_crumbs(&f);
         if self.loc_stack.visible_child_name().as_deref() == Some("entry") && !self.location_entry.has_focus() {
             self.set_location_text(&location_text(&f));
