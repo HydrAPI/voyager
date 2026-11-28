@@ -1720,6 +1720,11 @@ pub fn styled_icon(icon: &gio::Icon) -> gio::Icon {
         return icon.clone();
     };
     let names: Vec<String> = themed.names().iter().map(|n| n.to_string()).collect();
+    if win11_theme() {
+        if let Some(colour) = names.first().and_then(|n| win11_colour(n)) {
+            return colour;
+        }
+    }
     match own_for(&names).filter(|own| has_own(own)) {
         Some(own) => gio::ThemedIcon::new(own).upcast(),
         None => icon.clone(),
@@ -1743,12 +1748,13 @@ fn own_for(names: &[String]) -> Option<&'static str> {
 
 /// The Win11 icon theme's full-colour icon for the navigation pane, for
 /// the theme's `name` (with or without "-symbolic"), as Explorer's pane
-/// has them: the special folders' own icons, a house for Home, a PC, the
-/// network and drives. None for what Voyager's own icons stay for.
+/// has them: the special folders' own icons, a PC, the network and
+/// drives. None for what Voyager's own icons stay for: Home's house (the
+/// theme's user-home is a monitor at 16 px and a folder above, its
+/// go-home a monochrome glyph).
 fn pane_win11(name: &str) -> Option<&'static str> {
     let base = name.strip_suffix("-symbolic").unwrap_or(name);
     Some(match base {
-        "user-home" | "go-home" | "folder-home" => "user-home",
         "computer" => "computer",
         "network-workgroup" | "network-server" | "network-wired" | "folder-remote" => "network-workgroup",
         "user-trash" => "user-trash",
@@ -1764,6 +1770,65 @@ fn pane_win11(name: &str) -> Option<&'static str> {
         b if b.starts_with("drive-removable-media") || b.starts_with("media-removable") || b.starts_with("media-flash") => "drive-removable-media",
         b if b.starts_with("drive-") || b.starts_with("media-") => "drive-harddisk",
         _ => return None,
+    })
+}
+
+/// The Win11 icon theme's folders (and the special ones), for a themed
+/// icon's `name`: the names to look for, best first. Only its scalable
+/// folder has them in colour; its 16, 22 and 24 px ones are mostly
+/// monochrome line glyphs (Desktop, Music, Pictures, Videos, Home), which
+/// GTK may pick at small sizes and Explorer doesn't have.
+fn win11_folder_names(name: &str) -> Option<&'static [&'static str]> {
+    Some(match name {
+        "folder" | "inode-directory" => &["folder"],
+        "user-desktop" | "folder-desktop" => &["folder-desktop", "user-desktop"],
+        "folder-documents" => &["folder-documents"],
+        "folder-download" | "folder-downloads" => &["folder-download"],
+        "folder-pictures" | "folder-images" => &["folder-pictures", "folder-images"],
+        "folder-music" => &["folder-music"],
+        "folder-videos" | "folder-video" => &["folder-videos"],
+        "user-home" | "folder-home" => &["folder-home", "user-home"],
+        _ => return None,
+    })
+}
+
+/// Whether an icon file is one of a theme's scalable ones (its colour
+/// folders in the Win11 theme), not a fixed size's.
+fn is_scalable_file(path: &std::path::Path) -> bool {
+    path.parent().and_then(|d| d.file_name()).is_some_and(|d| d == "scalable")
+}
+
+thread_local! {
+    /// win11_colour's icons, by icon theme and name.
+    static WIN11_COLOUR: RefCell<HashMap<(String, String), Option<gio::Icon>>> = RefCell::new(HashMap::new());
+}
+
+/// The Win11 icon theme's full-colour folder for a themed icon's `name`
+/// (see win11_folder_names), as its scalable file, so that it's drawn in
+/// colour at every size; Voyager's own folder when the theme has none in
+/// colour. None for other names.
+fn win11_colour(name: &str) -> Option<gio::Icon> {
+    let names = win11_folder_names(name)?;
+    let theme = gtk::IconTheme::default()?;
+    let theme_name = gtk::Settings::default().and_then(|s| s.gtk_icon_theme_name()).map(|n| n.to_string()).unwrap_or_default();
+    WIN11_COLOUR.with(|c| {
+        c.borrow_mut()
+            .entry((theme_name, name.to_string()))
+            .or_insert_with(|| {
+                // At the scalable folder's own size (64), which no fixed
+                // size is closer to.
+                let file = names.iter().find_map(|n| {
+                    theme
+                        .lookup_icon(n, 64, gtk::IconLookupFlags::empty())
+                        .and_then(|i| i.filename())
+                        .filter(|f| is_scalable_file(f))
+                });
+                match file {
+                    Some(f) => Some(gio::FileIcon::new(&gio::File::for_path(f)).upcast()),
+                    None => own_icon(name).filter(|o| has_own(o)).map(|o| gio::ThemedIcon::new(o).upcast()),
+                }
+            })
+            .clone()
     })
 }
 
@@ -1795,7 +1860,8 @@ pub fn pane_icon(icon: &gio::Icon) -> Option<gio::Icon> {
     if win11_theme() {
         let theme = gtk::IconTheme::default()?;
         if let Some(name) = themed.names().iter().filter_map(|n| pane_win11(n)).find(|n| theme.has_icon(n)) {
-            return Some(gio::ThemedIcon::new(name).upcast());
+            // Folders as their scalable, full-colour files (see win11_colour).
+            return Some(win11_colour(name).unwrap_or_else(|| gio::ThemedIcon::new(name).upcast()));
         }
     }
     let own = themed.names().iter().find_map(|n| pane_own(n))?;
@@ -1854,7 +1920,9 @@ mod style_tests {
         assert_eq!(pane_win11("folder-download-symbolic"), Some("folder-download"));
         assert_eq!(pane_win11("folder-pictures-symbolic"), Some("folder-pictures"));
         assert_eq!(pane_win11("user-desktop-symbolic"), Some("user-desktop"));
-        assert_eq!(pane_win11("user-home-symbolic"), Some("user-home"));
+        // Home keeps Voyager's house, This PC the theme's monitor.
+        assert_eq!(pane_win11("user-home-symbolic"), None);
+        assert_eq!(pane_win11("go-home-symbolic"), None);
         assert_eq!(pane_win11("computer-symbolic"), Some("computer"));
         assert_eq!(pane_win11("network-workgroup-symbolic"), Some("network-workgroup"));
         assert_eq!(pane_win11("drive-removable-media-usb-symbolic"), Some("drive-removable-media"));
@@ -1862,6 +1930,18 @@ mod style_tests {
         assert_eq!(pane_win11("drive-harddisk-system-symbolic"), Some("drive-harddisk"));
         assert_eq!(pane_win11("starred-symbolic"), None);
         assert_eq!(pane_win11("text-x-generic"), None);
+    }
+
+    #[test]
+    fn win11_folders_come_from_its_scalable_icons() {
+        assert_eq!(win11_folder_names("user-desktop"), Some(&["folder-desktop", "user-desktop"][..]));
+        assert_eq!(win11_folder_names("folder-download"), Some(&["folder-download"][..]));
+        assert_eq!(win11_folder_names("folder-images"), Some(&["folder-pictures", "folder-images"][..]));
+        assert_eq!(win11_folder_names("inode-directory"), Some(&["folder"][..]));
+        assert_eq!(win11_folder_names("computer"), None);
+        assert_eq!(win11_folder_names("folder-download-symbolic"), None);
+        assert!(is_scalable_file(std::path::Path::new("/usr/share/icons/Win11/places/scalable/folder-download.svg")));
+        assert!(!is_scalable_file(std::path::Path::new("/usr/share/icons/Win11/places/24/folder-download.svg")));
     }
 
     #[test]

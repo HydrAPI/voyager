@@ -3455,6 +3455,7 @@ impl Pane {
                 self.labels_shown.set(true);
                 self.explorer_icons.set(false);
                 self.label.set_drawn_over(true);
+                self.label.set_separator_breaks(true);
                 self.captions.borrow_mut().clear();
                 self.image.set_tint(false);
                 self.image.set_x_shift(0);
@@ -3465,6 +3466,7 @@ impl Pane {
             _ => {
                 self.explorer_icons.set(false);
                 self.label.set_drawn_over(true);
+                self.label.set_separator_breaks(true);
                 // Caja's icon view: sizes and spaces grow with the icons (48
                 // px being its 100%), the font doesn't.
                 let size = self.icon_size.get();
@@ -3486,7 +3488,7 @@ impl Pane {
                 self.labels_shown.set(size > 16);
                 self.label.set_style(3, if size <= 24 { -2 } else { 0 });
                 // The text starts at the icon's bottom, 1 px in.
-                self.icon_text.set_padding(self.icon_text.padding().0, 1);
+                self.icon_text.set_padding(2, 1);
                 *self.captions.borrow_mut() = config::with(|s| crate::details::shown_captions(&s.icon_captions, size));
                 self.thumb_size.set(px(64.0));
                 self.image.set_tint(false);
@@ -3723,6 +3725,7 @@ impl Pane {
         let size = self.icon_size.get();
         self.explorer_icons.set(true);
         self.label.set_drawn_over(false);
+        self.label.set_separator_breaks(false);
         self.image.set_tint(false);
         self.image.set_x_shift(0);
         self.label.set_x_shift(0);
@@ -3731,7 +3734,9 @@ impl Pane {
         self.captions.borrow_mut().clear();
         self.label.set_style(2, 0);
         self.thumb_size.set(size);
-        let xpad = self.icon_text.padding().0;
+        // GtkCellRendererText's own padding, which the names below icons go
+        // without (see explorer_cell_layout).
+        let xpad = 2;
         if size <= 24 {
             iv.set_item_orientation(gtk::Orientation::Horizontal);
             self.icon_pix.set_fixed_size(EXPLORER_SMALL, EXPLORER_SMALL);
@@ -3765,14 +3770,14 @@ impl Pane {
         self.icon_text.set_property("width-chars", -1);
         self.icon_text.set_property("max-width-chars", -1);
         self.icon_text.set_property("wrap-mode", pango::WrapMode::WordChar);
-        self.icon_text.set_padding(xpad, 0);
-        let padding = 4;
-        let item_width = explorer_cell_width(size) - 2 * padding;
-        self.icon_text.set_property("wrap-width", item_width - 2 * xpad);
+        let (padding, item_width, wrap_width) = explorer_cell_layout(size);
+        self.icon_text.set_padding(0, 0);
+        self.icon_text.set_property("wrap-width", wrap_width);
         iv.set_item_padding(padding);
         iv.set_item_width(-1);
         iv.set_item_width(item_width);
-        iv.set_row_spacing(2);
+        // Rows as far apart as with 4 px padding.
+        iv.set_row_spacing(2 + 2 * (4 - padding));
         iv.set_column_spacing(2);
         iv.set_spacing(2);
         IconViewExt::set_margin(iv, 6);
@@ -4775,6 +4780,17 @@ fn explorer_cell_width(size: i32) -> i32 {
     (size + 14).max(76)
 }
 
+/// Explorer's icon cells for icons of `size` px as GtkIconView lays them
+/// out: (item padding, item width, the names' wrap width). Names take the
+/// cell's whole width but 2 px each side (72 of 76 at medium icons), so
+/// "Meadow.jpg" stays on one line: the item's padding is that inset and
+/// the label has no padding of its own, its wrap width is the item's.
+fn explorer_cell_layout(size: i32) -> (i32, i32, i32) {
+    let padding = 2;
+    let item_width = explorer_cell_width(size) - 2 * padding;
+    (padding, item_width, item_width)
+}
+
 /// The room an item's picture takes in the icon view, as in Caja: its
 /// thumbnail with a shadow (longest side `thumb_size`) if it has one, else
 /// its icon (`size`).
@@ -4912,6 +4928,18 @@ mod tests {
         assert_eq!(super::explorer_cell_width(48), 76);
         assert_eq!(super::explorer_cell_width(96), 110);
         assert_eq!(super::explorer_cell_width(256), 270);
+    }
+
+    /// Names below icons wrap in the cell less 2 px each side, and the
+    /// item with its padding is the whole cell.
+    #[test]
+    fn explorer_names_use_the_cells_width() {
+        for (size, wrap) in [(48, 72), (96, 106), (256, 266)] {
+            let (padding, item_width, wrap_width) = super::explorer_cell_layout(size);
+            assert_eq!(wrap_width, wrap, "{size} px");
+            assert_eq!(item_width + 2 * padding, super::explorer_cell_width(size));
+            assert!(wrap_width <= item_width);
+        }
     }
 
     #[test]

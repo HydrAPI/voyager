@@ -4230,7 +4230,9 @@ fn crumb_chain(f: &gio::File, home: &gio::File) -> Vec<gio::File> {
 fn crumb_icon(c: &gio::File, home: &gio::File) -> Option<&'static str> {
     match c.uri().as_str() {
         "computer:///" => Some("computer"),
-        crate::home::HOME_PAGE_URI => Some("user-home"),
+        // Explorer's Home is a house: Voyager's, as the navigation pane has
+        // it (the Win11 icon theme's user-home is a monitor at this size).
+        crate::home::HOME_PAGE_URI => Some(crate::icons::own_or("voyager-home-symbolic", "user-home")),
         "network:///" => Some("network-workgroup"),
         "trash:///" => Some("user-trash"),
         _ if c.equal(home) => Some("user-home"),
