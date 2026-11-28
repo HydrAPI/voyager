@@ -115,6 +115,8 @@ fn main() -> glib::ExitCode {
             glib::timeout_add_local_once(std::time::Duration::from_secs(1), move || autorun::try_folder(&f));
         }
     });
+    // The Win11 icon theme, when the Windows 11 look was turned off.
+    app.connect_shutdown(|_| icons::remove_pending_win11());
     app.connect_activate(|app| {
         window::AppWindow::new(app, &[]);
     });

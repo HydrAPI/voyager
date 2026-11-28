@@ -6,7 +6,67 @@ use super::*;
 
 /// The Win11 icon theme, suggested under Display → Icons when it isn't
 /// installed (see icons::installed_win11).
-const WIN11_ICONS_URL: &str = "https://github.com/yeyushengfan258/Win11-icon-theme";
+const WIN11_ICONS_URL: &str = crate::icons::WIN11_REPO;
+
+thread_local! {
+    /// The side pane page's Layout choice, which the Windows 11 look
+    /// switch on the Display page sets too.
+    static NAV_LAYOUT: RefCell<glib::WeakRef<gtk::ComboBoxText>> = RefCell::default();
+}
+
+/// The settings that make Windows 11 Explorer's look (`on`) or the
+/// desktop's, for the Windows 11 look switch.
+struct ExplorerSettings {
+    look: &'static str,
+    icons: &'static str,
+    nav_layout: &'static str,
+    list_size_format: &'static str,
+    date_format: &'static str,
+    title_tabs: bool,
+}
+
+fn explorer_settings(on: bool) -> ExplorerSettings {
+    if on {
+        ExplorerSettings { look: "windows11", icons: "windows11", nav_layout: "explorer", list_size_format: "windows", date_format: "windows", title_tabs: true }
+    } else {
+        ExplorerSettings { look: "system", icons: "system", nav_layout: "sections", list_size_format: "standard", date_format: "locale", title_tabs: false }
+    }
+}
+
+/// Quits Voyager and starts it again, for the Windows 11 look switch. The
+/// new one starts once this one is gone: started before, it only opened a
+/// window in this one.
+fn restart_voyager(window: &gtk::ApplicationWindow) {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let wait_then_start = "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; exec \"$1\"";
+    let argv: Vec<std::ffi::OsString> = vec!["sh".into(), "-c".into(), wait_then_start.into(), std::process::id().to_string().into(), exe.into_os_string()];
+    if let Err(e) = util::spawn_in_dir(&argv, None) {
+        eprintln!("voyager: couldn't restart: {e}");
+        return;
+    }
+    if let Some(app) = window.application() {
+        // As File → Quit: running file operations finish first.
+        app.activate_action("quit", None);
+    }
+}
+
+/// What the Windows 11 look switch says next to it, with `note` (what its
+/// last change did) on a line of its own.
+fn explorer_state_text(on: bool, note: Option<&str>) -> String {
+    let installed = !crate::icons::installed_win11().is_empty();
+    let text = match (on, installed) {
+        (true, true) => tr("Explorer's colors, layout and icons, with the Win11 icon theme."),
+        (true, false) if crate::icons::can_install_win11() => tr("Explorer's colors, layout and icons. Turn it off and on again to install the Win11 icon theme too."),
+        (true, false) => tr("Explorer's colors, layout and icons. Installing the Win11 icon theme needs git."),
+        (false, true) if crate::icons::win11_removal_pending() => tr("The desktop's theme and icons. The Win11 icon theme is removed when Voyager quits."),
+        (false, true) => tr("The desktop's theme and icons. The Win11 icon theme is still installed."),
+        (false, false) => tr("The desktop's theme and icons. Turning it on also installs the Win11 icon theme."),
+    };
+    match note {
+        Some(n) => format!("{text}\n{n}"),
+        None => text,
+    }
+}
 
 impl AppWindow {
     pub(super) fn preferences(self: &Rc<Self>) {
@@ -517,6 +577,34 @@ impl AppWindow {
             });
         }
         f.head(&dp, &tr("Look"));
+        // Windows 11 Explorer's look as a whole: the settings below that
+        // make it (see explorer_settings) and the Win11 icon theme.
+        let explorer = gtk::Switch::new();
+        explorer.set_halign(gtk::Align::Start);
+        explorer.set_valign(gtk::Align::Center);
+        explorer.set_active(s.look != "system");
+        let explorer_spinner = gtk::Spinner::new();
+        explorer_spinner.set_no_show_all(true);
+        let explorer_state = gtk::Label::new(None);
+        explorer_state.set_xalign(0.0);
+        explorer_state.set_line_wrap(true);
+        explorer_state.style_context().add_class("dim-label");
+        let explorer_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        explorer_row.add(&explorer);
+        explorer_row.add(&explorer_spinner);
+        explorer_row.add(&explorer_state);
+        // After a change: most of the look applies when Voyager starts.
+        let explorer_restart = gtk::Button::with_mnemonic(&tr("_Restart Now"));
+        explorer_restart.set_valign(gtk::Align::Center);
+        explorer_restart.set_no_show_all(true);
+        {
+            let window = self.window.clone();
+            explorer_restart.connect_clicked(move |_| restart_voyager(&window));
+        }
+        explorer_row.add(&explorer_restart);
+        explorer_row.add(&gtk::LinkButton::with_label(WIN11_ICONS_URL, &tr("Win11 icon theme")));
+        f.option(&dp, &tr("Windows 11 look:"), explorer_row.upcast_ref());
+        explorer_state.set_text(&explorer_state_text(explorer.is_active(), None));
         let look = gtk::ComboBoxText::new();
         look.append(Some("windows11"), &tr("Windows 11"));
         look.append(Some("system"), &tr("The desktop’s theme"));
@@ -574,17 +662,6 @@ impl AppWindow {
         }
         f.option(&dp, &tr("Icons:"), icons.upcast_ref());
         f.indent(&dp, icons_restart.upcast_ref());
-        if crate::icons::installed_win11().is_empty() {
-            // Its folders, drives and places are closer to Explorer's.
-            let hint = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            let text = gtk::Label::new(Some(&tr("For icons closer to Explorer's, install the Win11 icon theme.")));
-            text.set_xalign(0.0);
-            text.set_line_wrap(true);
-            text.style_context().add_class("dim-label");
-            hint.add(&text);
-            hint.add(&gtk::LinkButton::with_label(WIN11_ICONS_URL, &tr("Win11 icon theme")));
-            f.indent(&dp, hint.upcast_ref());
-        }
         f.head(&dp, &tr("Files"));
         let hid = f.check(&tr("Show _hidden and backup files"));
         hid.set_action_name(Some("win.show-hidden"));
@@ -752,6 +829,57 @@ impl AppWindow {
         });
         let info_b = bar_button(&tr("_Info panel"), &tr("Show or hide the info panel in the folder you're in (F11)"), s.show_info_button, |s, v| s.show_info_button = v, |w| w.info_btn.clone().upcast());
         f.inline(&dp, &tr("Buttons:"), &[zoom_b.upcast_ref(), view_b.upcast_ref(), split_b.upcast_ref(), swap_b.upcast_ref(), info_b.upcast_ref()]);
+        // The Windows 11 look switch: each setting through its own widget
+        // (whose handler saves and applies it), then the Win11 icon theme
+        // installed or removed.
+        explorer.connect_state_set(move |sw, on| {
+            let e = explorer_settings(on);
+            look.set_active_id(Some(e.look));
+            icons.set_active_id(Some(e.icons));
+            sizes.set_active_id(Some(e.list_size_format));
+            dates.set_active_id(Some(e.date_format));
+            title_tabs.set_active(e.title_tabs);
+            match NAV_LAYOUT.with(|n| n.borrow().upgrade()) {
+                Some(layout) => {
+                    layout.set_active_id(Some(e.nav_layout));
+                }
+                None => {
+                    config::update(|s| s.nav_layout = e.nav_layout.to_string());
+                    crate::sidebar::refresh_all();
+                }
+            }
+            icons_restart.hide();
+            let restart = tr("Applies fully the next time Voyager starts.");
+            let (state, spinner, restart_btn) = (explorer_state.clone(), explorer_spinner.clone(), explorer_restart.clone());
+            if on && crate::icons::installed_win11().is_empty() && crate::icons::can_install_win11() {
+                sw.set_sensitive(false);
+                restart_btn.hide();
+                spinner.show();
+                spinner.start();
+                state.set_text(&tr("Downloading and installing the Win11 icon theme…"));
+                let sw = sw.clone();
+                crate::icons::install_win11(move |r| {
+                    spinner.stop();
+                    spinner.hide();
+                    sw.set_sensitive(true);
+                    restart_btn.show();
+                    let note = match r {
+                        Ok(()) => restart,
+                        Err(e) => fill(&tr("Couldn't install the Win11 icon theme: {error}"), &[("error", &e)]),
+                    };
+                    state.set_text(&explorer_state_text(sw.is_active(), Some(&note)));
+                });
+            } else {
+                if on {
+                    crate::icons::keep_win11();
+                } else if !crate::icons::installed_win11().is_empty() {
+                    crate::icons::remove_win11();
+                }
+                state.set_text(&explorer_state_text(on, Some(&restart)));
+                restart_btn.show();
+            }
+            glib::Propagation::Proceed
+        });
         dp
     }
 
@@ -916,6 +1044,7 @@ impl AppWindow {
         layout.append(Some("explorer"), &tr("Explorer (pinned folders, This PC, Network)"));
         layout.append(Some("sections"), &tr("Sections with headings"));
         layout.set_active_id(Some(&s.nav_layout));
+        NAV_LAYOUT.with(|n| n.borrow().set(Some(&layout)));
         layout.connect_changed(|c| {
             if let Some(id) = c.active_id() {
                 config::update(|s| s.nav_layout = id.to_string());

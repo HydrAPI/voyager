@@ -1566,8 +1566,143 @@ pub fn win11_theme() -> bool {
 pub fn follow_dark() {
     let pick = WIN11_THEMES.with(|t| pick_win11(&t.borrow(), crate::theme::is_dark()));
     let (Some(name), Some(settings)) = (pick, gtk::Settings::default()) else { return };
-    if settings.gtk_icon_theme_name().as_deref() != Some(name.as_str()) {
+    let current = settings.gtk_icon_theme_name().map(|n| n.to_string());
+    if current.as_deref() != Some(name.as_str()) {
+        // The desktop's own, to go back to when the theme is removed.
+        DESKTOP_ICON_THEME.with(|d| {
+            if d.borrow().is_none() {
+                *d.borrow_mut() = Some(current);
+            }
+        });
         settings.set_gtk_icon_theme_name(Some(&name));
+    }
+}
+
+thread_local! {
+    /// The icon theme name GtkSettings had before follow_dark put a Win11
+    /// one there (None until it did).
+    static DESKTOP_ICON_THEME: RefCell<Option<Option<String>>> = const { RefCell::new(None) };
+}
+
+/// Where the Win11 icon theme is downloaded from by install_win11.
+pub const WIN11_REPO: &str = "https://github.com/yeyushengfan258/Win11-icon-theme";
+
+/// The Win11 icon themes' folders in the user's own icon folders
+/// ($XDG_DATA_HOME/icons, ~/.icons): those remove_win11 can delete.
+fn own_win11_dirs() -> Vec<std::path::PathBuf> {
+    [glib::user_data_dir().join("icons"), glib::home_dir().join(".icons")]
+        .iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_str().is_some_and(|n| n == "Win11" || n.starts_with("Win11-")))
+        .filter(|e| e.path().join("index.theme").is_file())
+        .map(|e| e.path())
+        .collect()
+}
+
+/// Whether git, which install_win11 downloads the theme with, is there.
+pub fn can_install_win11() -> bool {
+    glib::find_program_in_path("git").is_some() && glib::find_program_in_path("bash").is_some()
+}
+
+/// Uses the Win11 icon themes installed now (after install_win11 or
+/// remove_win11) when the Icons setting is Windows 11, going back to the
+/// desktop's icon theme when there's none any more. What's shown already
+/// keeps its icons until it's drawn anew.
+fn use_installed_win11() {
+    if !OWN_STYLE.with(|s| s.get()) {
+        return;
+    }
+    let installed = installed_win11();
+    let none = installed.is_empty();
+    WIN11_THEMES.with(|t| *t.borrow_mut() = installed);
+    if none {
+        if let (Some(desktop), Some(settings)) = (DESKTOP_ICON_THEME.with(|d| d.borrow_mut().take()), gtk::Settings::default()) {
+            settings.set_gtk_icon_theme_name(desktop.as_deref());
+        }
+    } else {
+        follow_dark();
+    }
+}
+
+/// Downloads the Win11 icon theme (WIN11_REPO) with git into a folder of
+/// its own and installs it for this user with its install.sh (into
+/// $XDG_DATA_HOME/icons), in a thread; `done` gets the error, if any, in
+/// the main thread.
+pub fn install_win11(done: impl FnOnce(Result<(), String>) + 'static) {
+    let (tx, rx) = async_channel::bounded::<Result<(), String>>(1);
+    std::thread::spawn(move || {
+        let _ = tx.send_blocking(download_and_install_win11());
+    });
+    glib::MainContext::default().spawn_local(async move {
+        let result = rx.recv().await.unwrap_or_else(|_| Err("the installation stopped".into()));
+        if result.is_ok() {
+            use_installed_win11();
+        }
+        done(result);
+    });
+}
+
+fn download_and_install_win11() -> Result<(), String> {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let work = glib::tmp_dir().join(format!("voyager-win11-{}-{stamp}", std::process::id()));
+    std::fs::create_dir(&work).map_err(|e| e.to_string())?;
+    let src = work.join("Win11-icon-theme");
+    let run = |cmd: &mut std::process::Command, what: &str| -> Result<(), String> {
+        let out = cmd.stdin(std::process::Stdio::null()).output().map_err(|e| format!("{what}: {e}"))?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            let err = String::from_utf8_lossy(&out.stderr);
+            let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
+            Err(format!("{what}: {last}"))
+        }
+    };
+    let result = run(
+        std::process::Command::new("git").args(["clone", "--depth", "1", "--quiet", WIN11_REPO]).arg(&src).env("GIT_TERMINAL_PROMPT", "0"),
+        "git clone",
+    )
+    // Its default: Win11 and Win11-dark, in $HOME/.local/share/icons.
+    .and_then(|_| run(std::process::Command::new("bash").arg(src.join("install.sh")).current_dir(&src), "install.sh"));
+    let _ = std::fs::remove_dir_all(&work);
+    result
+}
+
+thread_local! {
+    /// Whether remove_win11 asked for the Win11 icon themes to go when
+    /// Voyager quits (see remove_pending_win11).
+    static REMOVE_WIN11: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Has the Win11 icon themes in the user's own icon folders (see
+/// own_win11_dirs) deleted when Voyager quits; those installed for all
+/// users stay. Not now: GTK still loads icons from them until Voyager
+/// starts again, and with their files gone those showed as missing.
+pub fn remove_win11() {
+    REMOVE_WIN11.with(|r| r.set(true));
+}
+
+/// Keeps the Win11 icon themes after all (remove_win11 undone).
+pub fn keep_win11() {
+    REMOVE_WIN11.with(|r| r.set(false));
+}
+
+/// Whether the Win11 icon themes go when Voyager quits (remove_win11).
+pub fn win11_removal_pending() -> bool {
+    REMOVE_WIN11.with(|r| r.get())
+}
+
+/// Deletes the Win11 icon themes when remove_win11 asked for it; when
+/// Voyager quits.
+pub fn remove_pending_win11() {
+    if !win11_removal_pending() {
+        return;
+    }
+    for dir in own_win11_dirs() {
+        if let Err(e) = std::fs::remove_dir_all(&dir) {
+            eprintln!("voyager: couldn't remove {}: {e}", dir.display());
+        }
     }
 }
 
