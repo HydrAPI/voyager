@@ -40,10 +40,10 @@ Voyagers Lesezeichen sind die, die auch Caja, andere GTK-Dateiverwaltungen und d
 
 ## Die Seitenleiste
 
-Die Seitenleiste (<kbd>F9</kbd> blendet sie ein oder aus) hat drei Abschnitte:
+Die Seitenleiste (<kbd>F9</kbd> blendet sie ein oder aus) hat drei Abschnitte, anfangs in der Reihenfolge, die der Windows Explorer hat:
 
+- **Lesezeichen:** Ihre Lesezeichen.
 - **Rechner:** Ihr persönlicher Ordner, der Schreibtisch, das Dateisystem, der Papierkorb und Ähnliches.
 - **Geräte:** Laufwerke, Speicherkarten, Discs, Telefone und Server: siehe [Laufwerke und Netzwerkorte](drives-and-network.md).
-- **Lesezeichen:** Ihre Lesezeichen.
 
 Ziehen Sie die Überschrift eines Abschnitts nach oben oder unten, um die Abschnitte anders anzuordnen. Welche Einträge der Abschnitt Rechner zeigt und wie hoch die Zeilen sind, stellen Sie unter **Einstellungen → Seitenleiste** ein. Dateien, die auf einem Eintrag abgelegt werden, kommen dorthin.

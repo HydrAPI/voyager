@@ -94,7 +94,7 @@ pub fn reconnect_bookmarks() {
 }
 
 /// Section ids (what `sidebar_sections` stores) and headings.
-pub const SECTIONS: &[(&str, &str)] = &[("computer", n_("This PC")), ("devices", n_("Drives and Network")), ("bookmarks", n_("Quick access"))];
+pub const SECTIONS: &[(&str, &str)] = &[("bookmarks", n_("Quick access")), ("computer", n_("This PC")), ("devices", n_("Drives and Network"))];
 
 /// A warning to confirm before something that could lose data: true if
 /// the action button was pressed (Cancel is what Enter does).

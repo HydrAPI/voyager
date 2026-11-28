@@ -322,7 +322,9 @@ settings! {
 pub const RENAME_TABS: [&str; 6] = ["case", "insert", "remove", "replace", "enumerate", "regex"];
 /// The Properties window's tabs (not every one shows for every item).
 pub const PROPS_TABS: [&str; 7] = ["basic", "emblems", "permissions", "open-with", "checksums", "notes", "media"];
-pub const SIDEBAR_SECTIONS: [&str; 3] = ["computer", "devices", "bookmarks"];
+/// The side pane's sections in their default order, Quick access first as
+/// in Windows Explorer. A saved order (every setting is written) is kept.
+pub const SIDEBAR_SECTIONS: [&str; 3] = ["bookmarks", "computer", "devices"];
 
 /// The location bar's button groups: zoom, view mode, split view, the info
 /// panel, and the file operations button.
@@ -754,6 +756,17 @@ mod tests {
     }
 
     #[test]
+    fn sidebar_sections_default_and_saved() {
+        // Quick access first, as in Windows Explorer.
+        assert_eq!(Settings::default().sidebar_sections, ["bookmarks", "computer", "devices"]);
+        assert_eq!(from_keyfile(&glib::KeyFile::new()).sidebar_sections, ["bookmarks", "computer", "devices"]);
+        // An order saved before (the old default) stays.
+        let kf = glib::KeyFile::new();
+        kf.set_value("General", "sidebar_sections", "computer;devices;bookmarks;");
+        assert_eq!(from_keyfile(&kf).sidebar_sections, ["computer", "devices", "bookmarks"]);
+    }
+
+    #[test]
     fn incomplete_and_invalid_values() {
         let kf = glib::KeyFile::new();
         let g = "General";
@@ -764,7 +777,7 @@ mod tests {
         kf.set_value(g, "rename_tab_order", "regex;case;nope;case;");
         // Basic can't be hidden; unknown and repeated tabs go.
         kf.set_value(g, "hidden_props_tabs", "notes;basic;nope;notes;media;");
-        kf.set_value(g, "sidebar_sections", "bookmarks;");
+        kf.set_value(g, "sidebar_sections", "devices;");
         kf.set_value(g, "sidebar_collapsed", "devices;network;");
         kf.set_integer(g, "sidebar_row_height", 999);
         kf.set_integer(g, "info_panel_width", 5);
@@ -774,7 +787,7 @@ mod tests {
         assert_eq!(s.bar_order, ["path", "ops", "zoom", "info", "split", "view"]);
         assert_eq!(s.rename_tab_order, ["regex", "case", "insert", "remove", "replace", "enumerate"]);
         assert_eq!(s.hidden_props_tabs, ["notes", "media"]);
-        assert_eq!(s.sidebar_sections, ["bookmarks", "computer", "devices"]);
+        assert_eq!(s.sidebar_sections, ["devices", "bookmarks", "computer"]);
         assert_eq!(s.sidebar_collapsed, ["devices"]);
         assert_eq!(s.sidebar_row_height, 200);
         assert_eq!(s.info_panel_width, 120);
