@@ -1024,8 +1024,8 @@ msgstr "{folders}, {files}"
 #, rust-format
 msgid "{n} item selected"
 msgid_plural "{n} items selected"
-msgstr[0] "{n} Objekt ausgewählt"
-msgstr[1] "{n} Objekte ausgewählt"
+msgstr[0] "{n} Element ausgewählt"
+msgstr[1] "{n} Elemente ausgewählt"
 
 #: src/keys.rs:23
 msgid "New tab"
@@ -1963,12 +1963,6 @@ msgstr "Die Embleme konnten nicht geändert werden"
 msgid "Could not change the background"
 msgstr "Der Hintergrund konnte nicht geändert werden"
 
-#. TRANSLATORS: after the number of items in the status bar.
-#: src/pane.rs:4315
-#, rust-format
-msgid ", Free space: {size}"
-msgstr ", freier Speicher: {size}"
-
 #. TRANSLATORS: after the number of items, when an icon or compact
 #. view shows a great many of them as a list for the while.
 #: src/pane.rs:4319
@@ -1987,47 +1981,10 @@ msgstr[1] "Wird geladen … {n} Objekte"
 msgid " ({n} hidden)"
 msgstr " ({n} verborgen)"
 
-#. TRANSLATORS: {count} is a folder's number of items: "12 items".
-#: src/pane.rs:4339
-#, rust-format
-msgid "“{name}” selected (containing {count})"
-msgstr "„{name}“ ausgewählt (enthält {count})"
-
-#: src/pane.rs:4340
-#, rust-format
-msgid "“{name}” selected"
-msgstr "„{name}“ ausgewählt"
-
 #: src/pane.rs:4343
 #, rust-format
 msgid "“{name}” selected ({size})"
 msgstr "„{name}“ ausgewählt ({size})"
-
-#: src/pane.rs:4351
-#, rust-format
-msgid "{n} item selected ({size})"
-msgid_plural "{n} items selected ({size})"
-msgstr[0] "{n} Objekt ausgewählt ({size})"
-msgstr[1] "{n} Objekte ausgewählt ({size})"
-
-#: src/pane.rs:4352 src/pane.rs:4357
-#, rust-format
-msgid "{n} folder selected"
-msgid_plural "{n} folders selected"
-msgstr[0] "{n} Ordner ausgewählt"
-msgstr[1] "{n} Ordner ausgewählt"
-
-#: src/pane.rs:4355
-#, rust-format
-msgid "{folders}, {others} ({size})"
-msgstr "{folders}, {others} ({size})"
-
-#: src/pane.rs:4358
-#, rust-format
-msgid "{n} other item selected"
-msgid_plural "{n} other items selected"
-msgstr[0] "{n} weiteres Objekt ausgewählt"
-msgstr[1] "{n} weitere Objekte ausgewählt"
 
 #: src/pane/build.rs:112 src/search.rs:745 src/window/prefs.rs:1661
 #: src/window/prefs.rs:1964 src/window/prefs.rs:2183
@@ -4616,8 +4573,11 @@ msgstr "Details"
 msgid "Large icons"
 msgstr "Große Symbole"
 
-msgid "1 item selected  {size}"
-msgstr "1 Element ausgewählt  {size}"
+#, rust-format
+msgid "{n} item selected  {size}"
+msgid_plural "{n} items selected  {size}"
+msgstr[0] "{n} Element ausgewählt  {size}"
+msgstr[1] "{n} Elemente ausgewählt  {size}"
 
 msgid "_Folder"
 msgstr "_Ordner"

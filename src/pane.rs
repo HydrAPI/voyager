@@ -562,7 +562,6 @@ pub struct Pane {
     pending_select: RefCell<Vec<String>>,
     pending_rename: RefCell<Option<String>>,
     editing: Rc<RefCell<Option<String>>>,
-    free_space: RefCell<Option<u64>>,
     loading: Cell<bool>,
     /// The location mounted for the folder being opened (see mount_and_load):
     /// if it still says it isn't mounted, that's an error, not another mount.
@@ -935,7 +934,6 @@ impl Pane {
             auto_list_declined: Cell::new(0),
             icons_place: RefCell::new(None),
             editing: Rc::new(RefCell::new(None)),
-            free_space: RefCell::new(None),
             loading: Cell::new(false),
             mounted_for: RefCell::new(None),
             typeahead: RefCell::new(String::new()),
@@ -1404,7 +1402,6 @@ impl Pane {
         self.clear_rows();
         self.leave_auto_list();
         self.loading.set(true);
-        *self.free_space.borrow_mut() = None;
         let file = self.current();
         self.apply_column_choice();
         self.tab_label.set_text(&self.title());
@@ -1565,21 +1562,6 @@ impl Pane {
         self.count_dir_items(gen);
         self.read_metadata(gen);
         self.show_background();
-        // free space
-        let w = Rc::downgrade(self);
-        glib::MainContext::default().spawn_local(async move {
-            if let Ok(info) = file
-                .query_filesystem_info_future("filesystem::free", glib::Priority::LOW)
-                .await
-            {
-                if let Some(p) = w.upgrade() {
-                    if p.gen.get() == gen && info.has_attribute("filesystem::free") {
-                        *p.free_space.borrow_mut() = Some(info.attribute_uint64("filesystem::free"));
-                        p.emit(Event::Selection);
-                    }
-                }
-            }
-        });
         self.emit(Event::Loading(false));
         self.emit(Event::Selection);
     }
@@ -3892,7 +3874,6 @@ impl Pane {
         self.clear_rows();
         self.leave_auto_list();
         self.loading.set(true);
-        *self.free_space.borrow_mut() = None;
         self.apply_column_choice();
         self.tab_label.set_text(&self.title());
         self.tab_label.set_tooltip_text(Some(&self.title()));
@@ -4322,12 +4303,6 @@ impl Pane {
         let visible = self.filter.iter_n_children(None) as usize;
         // Only shown without a filter, when the hidden ones are what's left out.
         let hidden = total - visible;
-        let free = self
-            .free_space
-            .borrow()
-            // TRANSLATORS: after the number of items in the status bar.
-            .map(|f| fill(&tr(", Free space: {size}"), &[("size", &util::format_size(f))]))
-            .unwrap_or_default();
         // TRANSLATORS: after the number of items, when an icon or compact
         // view shows a great many of them as a list for the while.
         let listed = if self.auto_list.get().is_some() { tr(" — shown as a list: too many for the icon view") } else { String::new() };
@@ -4343,40 +4318,11 @@ impl Pane {
                 if !self.show_hidden.get() && hidden > 0 && config::with(|s| s.status_hidden) {
                     s.push_str(&fill(&tr(" ({n} hidden)"), &[("n", &hidden)]));
                 }
-                s + &listed + &free
+                s + &listed
             }
-            1 => {
-                let r = &sel[0];
-                if r.is_dir {
-                    let n = self.index.borrow().get(&r.uri).map(|it| {
-                        self.store.gv::<String>(it, COL_SIZE_TEXT as i32)
-                    });
-                    with_count(match n {
-                        // TRANSLATORS: {count} is a folder's number of items: "12 items".
-                        Some(t) if !t.is_empty() => fill(&tr("“{name}” selected (containing {count})"), &[("name", &r.name), ("count", &t)]),
-                        _ => fill(&tr("“{name}” selected"), &[("name", &r.name)]),
-                    })
-                } else {
-                    with_count(fill(&tr("1 item selected  {size}"), &[("size", &util::format_size(r.size))]))
-                }
-            }
-            n => {
-                let dirs = sel.iter().filter(|r| r.is_dir).count();
-                let files = n - dirs;
-                let bytes: u64 = sel.iter().filter(|r| !r.is_dir).map(|r| r.size).sum();
-                with_count(match (dirs, files) {
-                    (0, f) => fill(&trn("{n} item selected ({size})", "{n} items selected ({size})", f as u64), &[("n", &f), ("size", &util::format_size(bytes))]),
-                    (d, 0) => fill(&trn("{n} folder selected", "{n} folders selected", d as u64), &[("n", &d)]),
-                    // TRANSLATORS: the two parts of "2 folders selected, 3 other items selected (1.2 MB)".
-                    (d, f) => fill(
-                        &tr("{folders}, {others} ({size})"),
-                        &[
-                            ("folders", &fill(&trn("{n} folder selected", "{n} folders selected", d as u64), &[("n", &d)])),
-                            ("others", &fill(&trn("{n} other item selected", "{n} other items selected", f as u64), &[("n", &f)])),
-                            ("size", &util::format_size(bytes)),
-                        ],
-                    ),
-                })
+            _ => {
+                let sizes: Vec<(bool, u64)> = sel.iter().map(|r| (r.is_dir, r.size)).collect();
+                with_count(selected_text(&sizes))
             }
         }
     }
@@ -4772,6 +4718,20 @@ fn worth_telling(e: &glib::Error) -> bool {
     !e.matches(gio::IOErrorEnum::FailedHandled) && !e.matches(gio::IOErrorEnum::Cancelled)
 }
 
+/// The status bar's part for a selection, as Explorer has it: "13 items
+/// selected  148 KB", files and folders alike. The size is the files'; with
+/// only folders selected there is none. `sel` is each item's (is_dir, size).
+fn selected_text(sel: &[(bool, u64)]) -> String {
+    let n = sel.len();
+    let files: Vec<u64> = sel.iter().filter(|(d, _)| !d).map(|(_, b)| *b).collect();
+    if files.is_empty() {
+        fill(&trn("{n} item selected", "{n} items selected", n as u64), &[("n", &n)])
+    } else {
+        let size = util::format_size(files.iter().sum());
+        fill(&trn("{n} item selected  {size}", "{n} items selected  {size}", n as u64), &[("n", &n), ("size", &size)])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -4793,6 +4753,19 @@ mod tests {
 
     use super::*;
     use crate::testutil::TestDir;
+
+    #[test]
+    fn selection_in_the_status_bar() {
+        let kb = util::format_size;
+        // Folders and files together: one count, the files' size, no parentheses.
+        let mixed = [(true, 0), (true, 0), (true, 0), (false, 100_000), (false, 48_900)];
+        assert_eq!(selected_text(&mixed), format!("5 items selected  {}", kb(148_900)));
+        assert_eq!(selected_text(&[(false, 16_600)]), format!("1 item selected  {}", kb(16_600)));
+        assert_eq!(selected_text(&[(false, 1), (false, 2)]), format!("2 items selected  {}", kb(3)));
+        // Only folders: no size.
+        assert_eq!(selected_text(&[(true, 0)]), "1 item selected");
+        assert_eq!(selected_text(&[(true, 0), (true, 0)]), "2 items selected");
+    }
 
     #[test]
     fn mounting_a_location_once() {

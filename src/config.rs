@@ -190,9 +190,10 @@ settings! {
     /// Where new tabs go: "in-order" (as Firefox puts them), "after" (right
     /// after the current tab) or "end".
     new_tabs: String = "in-order".into(),
-    /// Button groups at the right end of the location bar.
-    show_zoom_buttons: bool = true,
-    show_view_buttons: bool = true,
+    /// Button groups at the right end of the location bar. Explorer has
+    /// no zoom or view buttons there, so they are off unless turned on.
+    show_zoom_buttons: bool = false,
+    show_view_buttons: bool = false,
     show_split_button: bool = true,
     /// The Swap Panes button beside it (shown in split view).
     show_swap_button: bool = true,
