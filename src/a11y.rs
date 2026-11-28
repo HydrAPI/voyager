@@ -150,6 +150,12 @@ pub fn fix_defunct_states() {
             types.push(item);
         }
     }
+    // Dropping them undoes the probe: the icon view's unref frees its
+    // item accessibles, and the model's unref then writes into the freed
+    // instances (heap corruption; a crash at startup with some glibcs).
+    // One-off probe objects, so keep them for good instead.
+    std::mem::forget(view);
+    std::mem::forget(store);
     // SAFETY: as for the others (it has no subclasses).
     unsafe {
         let class = glib::gobject_ffi::g_type_class_ref(gtk_notebook_page_accessible_get_type()) as *mut atk::AtkObjectClass;

@@ -68,6 +68,25 @@ impl IconLabel {
         }
     }
 
+    /// Whether selected names are left out of their cells, to be drawn
+    /// whole over the view (Caja, see draw_selected), or drawn in their
+    /// cells like the others, cut to the line limit (Explorer, whose
+    /// selection covers the whole cell).
+    pub fn set_drawn_over(&self, on: bool) {
+        self.imp().drawn_over.set(on);
+    }
+
+    /// Whether names may also break after "_", "-" and "." (Caja, see
+    /// breakable), or only between words and, for a word too long for a
+    /// line, inside it (Explorer: "Forest path.jpg" keeps "path.jpg").
+    pub fn set_separator_breaks(&self, on: bool) {
+        let imp = self.imp();
+        if imp.separator_breaks.get() != on {
+            imp.separator_breaks.set(on);
+            imp.props.set(None);
+        }
+    }
+
     /// Draws a selected item's label as Caja does, over what's below: the
     /// whole name (not cut to a few lines) in a rounded box of the selection
     /// color. `area` is the label cell's area in `widget`, `text` what it
@@ -332,6 +351,11 @@ mod imp {
         pub x_shift: Cell<i32>,
         pub drop_target: Cell<bool>,
         pub hidden: Cell<bool>,
+        /// Selected names are drawn whole over the view (Caja), not in
+        /// their cells (see set_drawn_over).
+        pub drawn_over: Cell<bool>,
+        /// Names break after separators too (see set_separator_breaks).
+        pub separator_breaks: Cell<bool>,
     }
 
     impl Default for IconLabel {
@@ -345,6 +369,8 @@ mod imp {
                 x_shift: Cell::new(0),
                 drop_target: Cell::new(false),
                 hidden: Cell::new(false),
+                drawn_over: Cell::new(true),
+                separator_breaks: Cell::new(true),
             }
         }
     }
@@ -387,6 +413,7 @@ mod imp {
             ellipsize.into_glib().hash(&mut h);
             obj.padding().hash(&mut h);
             self.style.get().hash(&mut h);
+            self.separator_breaks.get().hash(&mut h);
             let p = Props {
                 hash: h.finish(),
                 wrap_width: obj.property::<i32>("wrap-width"),
@@ -468,7 +495,8 @@ mod imp {
                 None => (text, whole),
             };
             let mut parts = text.split(CAPTION_SEP);
-            let name = make(&breakable(parts.next().unwrap_or("")));
+            let name = parts.next().unwrap_or("");
+            let name = make(&if self.separator_breaks.get() { breakable(name) } else { name.to_string() });
             name.set_wrap(pango::WrapMode::WordChar);
             // As Caja: always ellipsized, with no height limit when whole
             // (Pango places the lines a little differently otherwise).
@@ -576,7 +604,8 @@ mod imp {
             // Selected ones are drawn whole over what's below, after the
             // view (IconLabel::draw_selected).
             let text = self.text();
-            if flags.contains(gtk::CellRendererState::SELECTED) || self.drop_target.get() || text.is_empty() {
+            let over = self.drawn_over.get() && (flags.contains(gtk::CellRendererState::SELECTED) || self.drop_target.get());
+            if over || text.is_empty() {
                 return;
             }
             let widget = widget.upcast_ref();

@@ -258,7 +258,8 @@ thread_local! {
 
 pub fn type_description(ctype: &str, is_dir: bool) -> String {
     if is_dir {
-        return tr("Folder");
+        // As Windows Explorer calls it.
+        return tr("File folder");
     }
     TYPE_DESC.with(|t| {
         if let Some(d) = t.borrow().get(ctype) {
@@ -458,6 +459,8 @@ pub struct Pane {
     stack: gtk::Stack,
     /// Explorer's "This PC" page, shown in place of the views for computer:///.
     this_pc: Rc<crate::thispc::ThisPc>,
+    /// Windows 11 Explorer's Home page, shown for crate::home::HOME_PAGE_URI.
+    home_page: Rc<crate::home::HomePage>,
     icon_view: gtk::IconView,
     icon_pix: gtk::CellRendererPixbuf,
     icon_text: gtk::CellRendererText,
@@ -479,6 +482,9 @@ pub struct Pane {
     keyboard_focus: Cell<bool>,
     /// Names are shown in the icon view (not at the smallest size).
     labels_shown: Rc<Cell<bool>>,
+    /// The icon view is laid out as Explorer's (the "windows11" look):
+    /// cells of a set width, small icons beside their names.
+    explorer_icons: Rc<Cell<bool>>,
     /// The icon view's cells are hidden while GTK looks for the item
     /// clicked (see ignore_items_once).
     hit_off: Rc<Cell<bool>>,
@@ -561,7 +567,6 @@ pub struct Pane {
     pending_select: RefCell<Vec<String>>,
     pending_rename: RefCell<Option<String>>,
     editing: Rc<RefCell<Option<String>>>,
-    free_space: RefCell<Option<u64>>,
     loading: Cell<bool>,
     /// The location mounted for the folder being opened (see mount_and_load):
     /// if it still says it isn't mounted, that's an error, not another mount.
@@ -679,6 +684,7 @@ impl Pane {
         let thumb_size = Rc::new(Cell::new(64));
         let icon_columns = Rc::new(Cell::new(1));
         let labels_shown = Rc::new(Cell::new(true));
+        let explorer_icons = Rc::new(Cell::new(false));
         let hit_off = Rc::new(Cell::new(false));
         let drop_path: Rc<RefCell<Option<gtk::TreePath>>> = Rc::default();
         icon_view.pack_start(&icon_pix, false);
@@ -713,6 +719,7 @@ impl Pane {
             let tsz = thumb_size.clone();
             let iv = icon_view.clone();
             let (hit_off, drop_path, image) = (hit_off.clone(), drop_path.clone(), image.clone());
+            let explorer = explorer_icons.clone();
             let fill: CellFill = Rc::new(move |cell, m, it| {
                     cell.set_visible(!hit_off.get());
                     image.set_drop_target(drop_path.borrow().as_ref().is_some_and(|d| m.path(it).as_ref() == Some(d)));
@@ -721,12 +728,17 @@ impl Pane {
                     // picture is made when drawn.
                     let drawn = icons::drawing();
                     if iv.item_orientation() == gtk::Orientation::Horizontal {
-                        image.set_picture(if drawn { row_pixbuf(m, it, lsz.get().min(48)) } else { None });
+                        // Explorer's small icons are 16 px, beside the names.
+                        let size = if explorer.get() { EXPLORER_SMALL } else { lsz.get().min(48) };
+                        image.set_picture(if drawn { row_pixbuf(m, it, size) } else { None });
                         return;
                     }
                     // The thumbnail looked up once, for the room and the picture.
                     let thumb = icon_view_thumb(m, it);
                     let (w, h) = icon_view_dims(thumb.as_ref(), sz.get(), tsz.get());
+                    // Explorer keeps a square box for every picture,
+                    // thumbnails centred in it, so the names line up.
+                    let (w, h) = if explorer.get() { (w.max(sz.get()), h.max(sz.get())) } else { (w, h) };
                     cell.set_fixed_size(w, h);
                     image.set_picture(if drawn { icon_view_pixbuf(m, it, thumb, sz.get(), tsz.get()) } else { None });
             });
@@ -818,6 +830,8 @@ impl Pane {
         stack.add_named(&strip_sw, "list");
         let this_pc = crate::thispc::ThisPc::new();
         stack.add_named(&this_pc.widget, "thispc");
+        let home_page = crate::home::HomePage::new();
+        stack.add_named(&home_page.widget, "home");
         stack.set_vexpand(true);
 
         let info_bar = gtk::InfoBar::new();
@@ -882,6 +896,7 @@ impl Pane {
             icon_columns,
             keyboard_focus: Cell::new(false),
             labels_shown,
+            explorer_icons,
             hit_off,
             drop_path,
             range_anchor: Cell::new(None),
@@ -902,6 +917,7 @@ impl Pane {
             meta_pending: RefCell::new(vec![]),
             bg_css,
             this_pc,
+            home_page,
             sort_cols,
             fit_cols,
             info_bar,
@@ -934,7 +950,6 @@ impl Pane {
             auto_list_declined: Cell::new(0),
             icons_place: RefCell::new(None),
             editing: Rc::new(RefCell::new(None)),
-            free_space: RefCell::new(None),
             loading: Cell::new(false),
             mounted_for: RefCell::new(None),
             typeahead: RefCell::new(String::new()),
@@ -982,6 +997,22 @@ impl Pane {
             pane.icon_view.connect_size_allocate(move |_, _| {
                 if let Some(p) = w.upgrade() {
                     p.restore_icons_place();
+                }
+            });
+        }
+        {
+            // The look switched in the preferences puts other style
+            // sheets on the screen: the icon view is laid out again for it.
+            let w = Rc::downgrade(&pane);
+            pane.icon_view.connect_style_updated(move |_| {
+                let Some(p) = w.upgrade() else { return };
+                if p.explorer_icons.get() != build::explorer_look() && p.mode.get() != ViewMode::Compact {
+                    let w = Rc::downgrade(&p);
+                    glib::idle_add_local_once(move || {
+                        if let Some(p) = w.upgrade() {
+                            p.apply_zoom();
+                        }
+                    });
                 }
             });
         }
@@ -1043,7 +1074,41 @@ impl Pane {
                 }
             });
         }
+        {
+            let w = Rc::downgrade(&pane);
+            pane.home_page.set_handler(move |r| {
+                let Some(p) = w.upgrade() else { return };
+                match r {
+                    crate::home::Request::Open(f) => p.navigate(&f),
+                    crate::home::Request::OpenTab(f) => p.emit(Event::OpenNewTab(f)),
+                    crate::home::Request::Launch(row) => p.emit(Event::OpenFile(row)),
+                    crate::home::Request::Reveal(f) => {
+                        let Some(parent) = f.parent() else { return };
+                        p.navigate(&parent);
+                        *p.pending_select.borrow_mut() = vec![f.uri().to_string()];
+                    }
+                }
+            });
+        }
         pane
+    }
+
+    /// Whether Explorer's Home page is what's shown.
+    fn on_home_page(&self) -> bool {
+        self.search.borrow().is_none() && crate::home::is_home_page(&self.current())
+    }
+
+    fn load_home_page(self: &Rc<Self>) {
+        self.query_editor.widget.hide();
+        self.clear_rows();
+        self.loading.set(false);
+        self.tab_label.set_text(&self.title());
+        self.tab_label.set_tooltip_text(Some(&tr("Home")));
+        self.stack.set_visible_child_name("home");
+        self.home_page.refresh();
+        self.emit(Event::Location);
+        self.emit(Event::Loading(false));
+        self.emit(Event::Selection);
     }
 
     /// Whether Explorer's "This PC" page is what's shown.
@@ -1268,6 +1333,9 @@ impl Pane {
         if f.uri() == "computer:///" {
             return tr("This PC");
         }
+        if crate::home::is_home_page(&f) {
+            return tr("Home");
+        }
         if f.uri() == "network:///" {
             return tr("Network");
         }
@@ -1388,7 +1456,7 @@ impl Pane {
         self.end_typeahead();
         self.close_rename_editor(false);
         let query = self.search.borrow().clone();
-        if query.is_some() || self.current().uri() != "computer:///" {
+        if query.is_some() || (self.current().uri() != "computer:///" && !crate::home::is_home_page(&self.current())) {
             self.show_view_stack();
         }
         if let Some(q) = query {
@@ -1399,11 +1467,14 @@ impl Pane {
             self.load_this_pc();
             return;
         }
+        if self.on_home_page() {
+            self.load_home_page();
+            return;
+        }
         self.query_editor.widget.hide();
         self.clear_rows();
         self.leave_auto_list();
         self.loading.set(true);
-        *self.free_space.borrow_mut() = None;
         let file = self.current();
         self.apply_column_choice();
         self.tab_label.set_text(&self.title());
@@ -1564,21 +1635,6 @@ impl Pane {
         self.count_dir_items(gen);
         self.read_metadata(gen);
         self.show_background();
-        // free space
-        let w = Rc::downgrade(self);
-        glib::MainContext::default().spawn_local(async move {
-            if let Ok(info) = file
-                .query_filesystem_info_future("filesystem::free", glib::Priority::LOW)
-                .await
-            {
-                if let Some(p) = w.upgrade() {
-                    if p.gen.get() == gen && info.has_attribute("filesystem::free") {
-                        *p.free_space.borrow_mut() = Some(info.attribute_uint64("filesystem::free"));
-                        p.emit(Event::Selection);
-                    }
-                }
-            }
-        });
         self.emit(Event::Loading(false));
         self.emit(Event::Selection);
     }
@@ -2182,7 +2238,9 @@ impl Pane {
         // A folder's number of items is filled in once counted (see
         // count_dirs); "—" where it isn't counted (Preferences → Previews).
         let counted = is_dir && self.counts_items(&child);
-        let (size_val, size_text) = if is_dir { (0u64, if counted { String::new() } else { "—".to_string() }) } else { (size, util::format_size(size)) };
+        // Explorer leaves a folder's size empty, so the Windows format has no "—".
+        let uncounted = if util::list_size_windows() { String::new() } else { "—".to_string() };
+        let (size_val, size_text) = if is_dir { (0u64, if counted { String::new() } else { uncounted }) } else { (size, util::list_size(size)) };
         let tdesc = if util::info_is_symlink(info) && !is_dir {
             // TRANSLATORS: the type of a link: "Link (PNG image)".
             fill(&tr("Link ({type})"), &[("type", &type_description(&ctype, false))])
@@ -2506,6 +2564,11 @@ impl Pane {
             ViewMode::List | ViewMode::Columns => self.tree_view.selection().select_all(),
             _ => self.icon_view.select_all(),
         }
+    }
+
+    pub fn select_none(&self) {
+        self.icon_view.unselect_all();
+        self.tree_view.selection().unselect_all();
     }
 
     pub fn invert_selection(&self) {
@@ -3308,7 +3371,7 @@ impl Pane {
         self.close_rename_editor(false);
         let sel = self.selected_uris();
         self.mode.set(mode);
-        if !self.on_this_pc() {
+        if !self.on_this_pc() && !self.on_home_page() {
             self.show_view_stack();
         }
         self.attach_model();
@@ -3349,6 +3412,12 @@ impl Pane {
         self.apply_zoom();
     }
 
+    /// Sets the icon view's size to the zoom level nearest to `size`.
+    pub fn set_icon_size(&self, size: i32) {
+        config::update(|s| s.icon_size = config::snap(&s.icon_levels, size));
+        self.apply_zoom();
+    }
+
     pub fn zoom_reset(&self) {
         config::update(|s| match self.mode.get() {
             ViewMode::Icon => s.icon_size = config::snap(&s.icon_levels, config::NORMAL_ICON),
@@ -3384,13 +3453,20 @@ impl Pane {
                 iv.set_column_spacing(4);
                 iv.set_spacing(2);
                 self.labels_shown.set(true);
+                self.explorer_icons.set(false);
+                self.label.set_drawn_over(true);
+                self.label.set_separator_breaks(true);
                 self.captions.borrow_mut().clear();
                 self.image.set_tint(false);
                 self.image.set_x_shift(0);
                 self.label.set_x_shift(0);
                 iv.style_context().remove_class("caja-like");
             }
+            _ if build::explorer_look() => self.explorer_icon_layout(),
             _ => {
+                self.explorer_icons.set(false);
+                self.label.set_drawn_over(true);
+                self.label.set_separator_breaks(true);
                 // Caja's icon view: sizes and spaces grow with the icons (48
                 // px being its 100%), the font doesn't.
                 let size = self.icon_size.get();
@@ -3412,7 +3488,7 @@ impl Pane {
                 self.labels_shown.set(size > 16);
                 self.label.set_style(3, if size <= 24 { -2 } else { 0 });
                 // The text starts at the icon's bottom, 1 px in.
-                self.icon_text.set_padding(self.icon_text.padding().0, 1);
+                self.icon_text.set_padding(2, 1);
                 *self.captions.borrow_mut() = config::with(|s| crate::details::shown_captions(&s.icon_captions, size));
                 self.thumb_size.set(px(64.0));
                 self.image.set_tint(false);
@@ -3514,7 +3590,8 @@ impl Pane {
         let iv = &self.icon_view;
         let (bx, by) = iv.convert_widget_to_bin_window_coords(x, y);
         let path = iv.path_at_pos(bx, by)?;
-        if iv.item_orientation() != gtk::Orientation::Vertical {
+        // Explorer's items are their whole cells.
+        if iv.item_orientation() != gtk::Orientation::Vertical || self.explorer_icons.get() {
             return Some(path);
         }
         let (x, y) = (x as f64, y as f64);
@@ -3526,6 +3603,10 @@ impl Pane {
     /// does. The others are unselected again (unless they were before).
     fn trim_rubber_band(&self) {
         let iv = &self.icon_view;
+        // Explorer selects the cells the band touches, as GtkIconView does.
+        if self.explorer_icons.get() {
+            return;
+        }
         let Some((start, before)) = self.band.borrow().clone() else { return };
         let Some(pointer) = iv.display().default_seat().and_then(|s| s.pointer()) else { return };
         let Some(win) = iv.window() else { return };
@@ -3632,8 +3713,82 @@ impl Pane {
         });
     }
 
+    /// Explorer's icon view (the "windows11" look, at 96 dpi): small icons
+    /// laid out as its List, the names beside them in rows of 22 px and
+    /// columns of 200; larger ones in cells of a set width (76 px at 48 px
+    /// icons, the icon's width and 14 more from 96 px up), the name
+    /// centred 2 px below the icon in at most two lines, then "…". The
+    /// selection and the pointer's highlight cover the whole cell (see
+    /// theme.rs), so names aren't boxed as in Caja.
+    fn explorer_icon_layout(&self) {
+        let iv = &self.icon_view;
+        let size = self.icon_size.get();
+        self.explorer_icons.set(true);
+        self.label.set_drawn_over(false);
+        self.label.set_separator_breaks(false);
+        self.image.set_tint(false);
+        self.image.set_x_shift(0);
+        self.label.set_x_shift(0);
+        iv.style_context().remove_class("caja-like");
+        self.labels_shown.set(true);
+        self.captions.borrow_mut().clear();
+        self.label.set_style(2, 0);
+        self.thumb_size.set(size);
+        // GtkCellRendererText's own padding, which the names below icons go
+        // without (see explorer_cell_layout).
+        let xpad = 2;
+        if size <= 24 {
+            iv.set_item_orientation(gtk::Orientation::Horizontal);
+            self.icon_pix.set_fixed_size(EXPLORER_SMALL, EXPLORER_SMALL);
+            CellRendererExt::set_alignment(&self.icon_pix, 0.5, 0.5);
+            CellRendererExt::set_alignment(&self.icon_text, 0.0, 0.5);
+            self.icon_text.set_xalign(0.0);
+            self.icon_text.set_property("alignment", pango::Alignment::Left);
+            self.icon_text.set_property("wrap-width", -1);
+            self.icon_text.set_property("ellipsize", pango::EllipsizeMode::End);
+            self.icon_text.set_property("width-chars", -1);
+            self.icon_text.set_property("max-width-chars", -1);
+            self.icon_text.set_padding(xpad, 0);
+            // 200 px columns: the item's width and its padding on both
+            // sides; rows of 22 px: the 16 px icon and 3 px above and below.
+            let padding = 3;
+            iv.set_item_padding(padding);
+            iv.set_item_width(-1);
+            iv.set_item_width(200 - 2 * padding);
+            iv.set_row_spacing(0);
+            iv.set_column_spacing(2);
+            iv.set_spacing(6);
+            IconViewExt::set_margin(iv, 6);
+            return;
+        }
+        iv.set_item_orientation(gtk::Orientation::Vertical);
+        CellRendererExt::set_alignment(&self.icon_pix, 0.5, 0.5);
+        CellRendererExt::set_alignment(&self.icon_text, 0.5, 0.0);
+        self.icon_text.set_xalign(0.5);
+        self.icon_text.set_property("alignment", pango::Alignment::Center);
+        self.icon_text.set_property("ellipsize", pango::EllipsizeMode::None);
+        self.icon_text.set_property("width-chars", -1);
+        self.icon_text.set_property("max-width-chars", -1);
+        self.icon_text.set_property("wrap-mode", pango::WrapMode::WordChar);
+        let (padding, item_width, wrap_width) = explorer_cell_layout(size);
+        self.icon_text.set_padding(0, 0);
+        self.icon_text.set_property("wrap-width", wrap_width);
+        iv.set_item_padding(padding);
+        iv.set_item_width(-1);
+        iv.set_item_width(item_width);
+        // Rows as far apart as with 4 px padding.
+        iv.set_row_spacing(2 + 2 * (4 - padding));
+        iv.set_column_spacing(2);
+        iv.set_spacing(2);
+        IconViewExt::set_margin(iv, 6);
+        self.fitted_width.set(0);
+        self.fit_icon_columns();
+    }
+
     /// Caja's columns in the icon view: as many as fit at 155 px (with 48
     /// px icons), sharing the width out evenly (caja-icon-container.c).
+    /// Explorer's cells keep their width (see explorer_icon_layout): only
+    /// how many columns fit is counted.
     fn fit_icon_columns(&self) {
         let iv = &self.icon_view;
         let width = iv.allocated_width();
@@ -3645,6 +3800,12 @@ impl Pane {
             return;
         }
         self.fitted_width.set(full);
+        if self.explorer_icons.get() {
+            let pitch = iv.item_width() + 2 * iv.item_padding() + iv.column_spacing();
+            let room = width - 2 * IconViewExt::margin(iv) + iv.column_spacing();
+            self.icon_columns.set((room / pitch.max(1)).max(1));
+            return;
+        }
         // As caja-icon-container.c: columns of at least 155 (at 48 px icons)
         // in the width (less 6 px), each a unit narrower than its share.
         let scale = self.icon_size.get() as f64 / 48.0;
@@ -3684,7 +3845,7 @@ impl Pane {
     /// does (their own cells leave them out), and the keyboard's focus.
     fn draw_whole_labels(&self, cr: &gtk::cairo::Context) {
         let iv = &self.icon_view;
-        if iv.item_orientation() != gtk::Orientation::Vertical || !self.labels_shown.get() {
+        if iv.item_orientation() != gtk::Orientation::Vertical || !self.labels_shown.get() || self.explorer_icons.get() {
             return;
         }
         let Some(model) = iv.model() else { return };
@@ -3827,10 +3988,7 @@ impl Pane {
         self.store.set_sort_column_id(gtk::SortColumn::Index((id + 1) % crate::details::sort_count()), order);
         self.store.set_sort_column_id(gtk::SortColumn::Index(id), order);
         for (cid, col) in &self.sort_cols {
-            col.set_sort_indicator(*cid == id);
-            if *cid == id {
-                col.set_sort_order(order);
-            }
+            build::show_sort(col, *cid == id, order);
         }
     }
 
@@ -3878,7 +4036,6 @@ impl Pane {
         self.clear_rows();
         self.leave_auto_list();
         self.loading.set(true);
-        *self.free_space.borrow_mut() = None;
         self.apply_column_choice();
         self.tab_label.set_text(&self.title());
         self.tab_label.set_tooltip_text(Some(&self.title()));
@@ -4303,63 +4460,35 @@ impl Pane {
             let n = self.this_pc.count();
             return fill(&trn("{n} item", "{n} items", n as u64), &[("n", &n)]);
         }
+        if self.on_home_page() {
+            let n = self.home_page.count();
+            return fill(&trn("{n} item", "{n} items", n as u64), &[("n", &n)]);
+        }
         let sel = self.selected();
         let total = self.store.iter_n_children(None) as usize;
         let visible = self.filter.iter_n_children(None) as usize;
         // Only shown without a filter, when the hidden ones are what's left out.
         let hidden = total - visible;
-        let free = self
-            .free_space
-            .borrow()
-            // TRANSLATORS: after the number of items in the status bar.
-            .map(|f| fill(&tr(", Free space: {size}"), &[("size", &util::format_size(f))]))
-            .unwrap_or_default();
         // TRANSLATORS: after the number of items, when an icon or compact
         // view shows a great many of them as a list for the while.
         let listed = if self.auto_list.get().is_some() { tr(" — shown as a list: too many for the icon view") } else { String::new() };
         if self.loading.get() && sel.is_empty() {
             return fill(&trn("Loading… {n} item", "Loading… {n} items", visible as u64), &[("n", &visible)]) + &listed;
         }
+        // Explorer's shape: "13 items   |   1 item selected  16.6 KB".
+        let count = fill(&trn("{n} item", "{n} items", visible as u64), &[("n", &visible)]);
+        let with_count = |t: String| format!("{count}    |    {t}");
         match sel.len() {
             0 => {
                 let mut s = fill(&trn("{n} item", "{n} items", visible as u64), &[("n", &visible)]);
                 if !self.show_hidden.get() && hidden > 0 && config::with(|s| s.status_hidden) {
                     s.push_str(&fill(&tr(" ({n} hidden)"), &[("n", &hidden)]));
                 }
-                s + &listed + &free
+                s + &listed
             }
-            1 => {
-                let r = &sel[0];
-                if r.is_dir {
-                    let n = self.index.borrow().get(&r.uri).map(|it| {
-                        self.store.gv::<String>(it, COL_SIZE_TEXT as i32)
-                    });
-                    match n {
-                        // TRANSLATORS: {count} is a folder's number of items: "12 items".
-                        Some(t) if !t.is_empty() => fill(&tr("“{name}” selected (containing {count})"), &[("name", &r.name), ("count", &t)]),
-                        _ => fill(&tr("“{name}” selected"), &[("name", &r.name)]),
-                    }
-                } else {
-                    fill(&tr("“{name}” selected ({size})"), &[("name", &r.name), ("size", &util::format_size(r.size))])
-                }
-            }
-            n => {
-                let dirs = sel.iter().filter(|r| r.is_dir).count();
-                let files = n - dirs;
-                let bytes: u64 = sel.iter().filter(|r| !r.is_dir).map(|r| r.size).sum();
-                match (dirs, files) {
-                    (0, f) => fill(&trn("{n} item selected ({size})", "{n} items selected ({size})", f as u64), &[("n", &f), ("size", &util::format_size(bytes))]),
-                    (d, 0) => fill(&trn("{n} folder selected", "{n} folders selected", d as u64), &[("n", &d)]),
-                    // TRANSLATORS: the two parts of "2 folders selected, 3 other items selected (1.2 MB)".
-                    (d, f) => fill(
-                        &tr("{folders}, {others} ({size})"),
-                        &[
-                            ("folders", &fill(&trn("{n} folder selected", "{n} folders selected", d as u64), &[("n", &d)])),
-                            ("others", &fill(&trn("{n} other item selected", "{n} other items selected", f as u64), &[("n", &f)])),
-                            ("size", &util::format_size(bytes)),
-                        ],
-                    ),
-                }
+            _ => {
+                let sizes: Vec<(bool, u64)> = sel.iter().map(|r| (r.is_dir, r.size)).collect();
+                with_count(selected_text(&sizes))
             }
         }
     }
@@ -4641,6 +4770,27 @@ fn icon_view_thumb(m: &gtk::TreeModel, it: &gtk::TreeIter) -> Option<(String, (i
     Some((thumb.to_string(), (head.width, head.height), shadow))
 }
 
+/// Explorer's small icons (beside the names), in px.
+const EXPLORER_SMALL: i32 = 16;
+
+/// The width of Explorer's icon cells for icons of `size` px, padding
+/// included: 76 at 48 px (medium), 110 at 96 (large), 270 at 256 (extra
+/// large).
+fn explorer_cell_width(size: i32) -> i32 {
+    (size + 14).max(76)
+}
+
+/// Explorer's icon cells for icons of `size` px as GtkIconView lays them
+/// out: (item padding, item width, the names' wrap width). Names take the
+/// cell's whole width but 2 px each side (72 of 76 at medium icons), so
+/// "Meadow.jpg" stays on one line: the item's padding is that inset and
+/// the label has no padding of its own, its wrap width is the item's.
+fn explorer_cell_layout(size: i32) -> (i32, i32, i32) {
+    let padding = 2;
+    let item_width = explorer_cell_width(size) - 2 * padding;
+    (padding, item_width, item_width)
+}
+
 /// The room an item's picture takes in the icon view, as in Caja: its
 /// thumbnail with a shadow (longest side `thumb_size`) if it has one, else
 /// its icon (`size`).
@@ -4755,8 +4905,43 @@ fn worth_telling(e: &glib::Error) -> bool {
     !e.matches(gio::IOErrorEnum::FailedHandled) && !e.matches(gio::IOErrorEnum::Cancelled)
 }
 
+/// The status bar's part for a selection, as Explorer has it: "13 items
+/// selected  148 KB", files and folders alike. The size is the files'; with
+/// only folders selected there is none. `sel` is each item's (is_dir, size).
+fn selected_text(sel: &[(bool, u64)]) -> String {
+    let n = sel.len();
+    let files: Vec<u64> = sel.iter().filter(|(d, _)| !d).map(|(_, b)| *b).collect();
+    if files.is_empty() {
+        fill(&trn("{n} item selected", "{n} items selected", n as u64), &[("n", &n)])
+    } else {
+        // Explorer's "148 KB" with the Windows size format, as the list has it.
+        let size = util::list_size(files.iter().sum());
+        fill(&trn("{n} item selected  {size}", "{n} items selected  {size}", n as u64), &[("n", &n), ("size", &size)])
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    /// Explorer's cell widths at 96 dpi: medium, large and extra large icons.
+    #[test]
+    fn explorer_cells() {
+        assert_eq!(super::explorer_cell_width(48), 76);
+        assert_eq!(super::explorer_cell_width(96), 110);
+        assert_eq!(super::explorer_cell_width(256), 270);
+    }
+
+    /// Names below icons wrap in the cell less 2 px each side, and the
+    /// item with its padding is the whole cell.
+    #[test]
+    fn explorer_names_use_the_cells_width() {
+        for (size, wrap) in [(48, 72), (96, 106), (256, 266)] {
+            let (padding, item_width, wrap_width) = super::explorer_cell_layout(size);
+            assert_eq!(wrap_width, wrap, "{size} px");
+            assert_eq!(item_width + 2 * padding, super::explorer_cell_width(size));
+            assert!(wrap_width <= item_width);
+        }
+    }
+
     #[test]
     fn search_results_after_moves() {
         let went: HashMap<&str, Option<&str>> =
@@ -4776,6 +4961,21 @@ mod tests {
 
     use super::*;
     use crate::testutil::TestDir;
+
+    #[test]
+    fn selection_in_the_status_bar() {
+        let kb = util::list_size;
+        // With the Windows size format (the default): Explorer's whole KB.
+        assert_eq!(selected_text(&[(false, 148_900)]), "1 item selected  146 KB");
+        // Folders and files together: one count, the files' size, no parentheses.
+        let mixed = [(true, 0), (true, 0), (true, 0), (false, 100_000), (false, 48_900)];
+        assert_eq!(selected_text(&mixed), format!("5 items selected  {}", kb(148_900)));
+        assert_eq!(selected_text(&[(false, 16_600)]), format!("1 item selected  {}", kb(16_600)));
+        assert_eq!(selected_text(&[(false, 1), (false, 2)]), format!("2 items selected  {}", kb(3)));
+        // Only folders: no size.
+        assert_eq!(selected_text(&[(true, 0)]), "1 item selected");
+        assert_eq!(selected_text(&[(true, 0), (true, 0)]), "2 items selected");
+    }
 
     #[test]
     fn mounting_a_location_once() {
@@ -5001,7 +5201,7 @@ mod tests {
             assert_eq!(ViewMode::from_str(m.as_str()), m);
         }
         assert_eq!(ViewMode::from_str("bogus"), ViewMode::Icon);
-        assert_eq!(type_description("inode/directory", true), "Folder");
+        assert_eq!(type_description("inode/directory", true), "File folder");
         assert!(!type_description("text/plain", false).is_empty());
     }
 

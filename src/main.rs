@@ -30,6 +30,7 @@ mod scroll;
 mod search;
 mod sidebar;
 mod theme;
+mod home;
 mod thispc;
 #[cfg(test)]
 mod testutil;
@@ -93,10 +94,12 @@ fn main() -> glib::ExitCode {
         gtk::Window::set_default_icon_name(util::app_icon());
         theme::apply();
         theme::apply_font();
+        icons::init_style();
         scroll::init();
         a11y::fix_defunct_states();
         util::set_iec_units(config::with(|s| s.iec_units));
         util::set_date_format(&config::with(|s| s.date_format.clone()));
+        util::set_list_size_format(&config::with(|s| s.list_size_format.clone()));
         sidebar::init_automount();
         sidebar::reconnect_bookmarks();
         // "Show in folder" for other programs.
@@ -112,6 +115,8 @@ fn main() -> glib::ExitCode {
             glib::timeout_add_local_once(std::time::Duration::from_secs(1), move || autorun::try_folder(&f));
         }
     });
+    // The Win11 icon theme, when the Windows 11 look was turned off.
+    app.connect_shutdown(|_| icons::remove_pending_win11());
     app.connect_activate(|app| {
         window::AppWindow::new(app, &[]);
     });

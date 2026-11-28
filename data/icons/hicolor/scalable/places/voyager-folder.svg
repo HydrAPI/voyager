@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+<!-- Voyager's own folder icon in a flat Windows 11-like style (GPL-3.0-or-later, as Voyager). -->
+<path d="M4 12a4 4 0 0 1 4-4h10.3a4 4 0 0 1 2.6 1l2.9 2.5H40a4 4 0 0 1 4 4V36a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#E8A400"/>
+<path d="M4 20a4 4 0 0 1 4-4h11.4a3 3 0 0 0 1.9-.7l3.1-2.6a3 3 0 0 1 1.9-.7H40a4 4 0 0 1 4 4V36a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#FFD75E"/><path d="M4 35.5V36a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-.5a4 4 0 0 1-4 3.5H8a4 4 0 0 1-4-3.5z" fill="#E8A400" opacity=".55"/>
+</svg>

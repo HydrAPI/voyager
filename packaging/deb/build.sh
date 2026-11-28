@@ -21,6 +21,11 @@ mkdir -p "$stage/DEBIAN"
 install -Dm755 target/release/voyager "$stage/usr/bin/voyager"
 install -Dm644 voyager.desktop "$stage/usr/share/applications/voyager.desktop"
 install -Dm644 data/voyager.svg "$stage/usr/share/icons/hicolor/scalable/apps/voyager.svg"
+# Voyager's own icons (Preferences, Display, Icons: Windows 11).
+for f in data/icons/hicolor/scalable/*/voyager-*.svg; do
+    install -Dm644 "$f" "$stage/usr/share/icons/${f#data/icons/}"
+done
+install -Dm644 data/icons/fluent/LICENSE "$stage/usr/share/voyager/icons/fluent/LICENSE"
 install -Dm644 data/io.github.HydrAPI.Voyager.metainfo.xml "$stage/usr/share/metainfo/io.github.HydrAPI.Voyager.metainfo.xml"
 # The translations build.rs made from po/*.po.
 for mo in target/release/locale/*/LC_MESSAGES/voyager.mo; do

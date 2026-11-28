@@ -3,7 +3,7 @@
 # voyager-bin installs: target/tarball/voyager-<version>-<arch>.tar.gz with a
 # folder voyager-<version>-<arch>/ holding voyager (it runs from there too, with
 # its translations), voyager.desktop, voyager.svg, the AppStream metainfo
-# (io.github.HydrAPI.Voyager.metainfo.xml), locale/, manual/, LICENSE and
+# (io.github.HydrAPI.Voyager.metainfo.xml), locale/, icons/, manual/, LICENSE and
 # README.md. <version> is Cargo.toml's, or the file VERSION's where there is
 # one (the build too, see build-version.sh). Needs what building Voyager needs (see
 # BUILDING.md).
@@ -20,6 +20,8 @@ mkdir -p "$out/$name"
 install -m755 target/release/voyager "$out/$name/voyager"
 install -m644 voyager.desktop LICENSE README.md "$out/$name/"
 install -m644 data/voyager.svg "$out/$name/voyager.svg"
+# Voyager's own icons, found next to it (see icons::init_style).
+cp -r data/icons "$out/$name/icons"
 install -m644 data/io.github.HydrAPI.Voyager.metainfo.xml "$out/$name/"
 # The translations build.rs made from po/*.po.
 for mo in target/release/locale/*/LC_MESSAGES/voyager.mo; do

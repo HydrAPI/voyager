@@ -403,7 +403,7 @@ fn icon_pixbuf_cached(icon: Option<&gio::Icon>, size: i32) -> Option<Pixbuf> {
     let theme = gtk::IconTheme::default()?;
     let flags = gtk::IconLookupFlags::FORCE_SIZE;
     let pb = icon
-        .and_then(|i| theme.lookup_by_gicon(i, size, flags))
+        .and_then(|i| theme.lookup_by_gicon(&styled_icon(i), size, flags))
         .and_then(|info| info.load_icon().ok())
         .or_else(|| {
             theme
@@ -1493,3 +1493,609 @@ mod tests {
         assert_eq!(counts, [1, 1, 3, 7, 8, 8, 8]);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Voyager's own icons in Windows 11's style (Preferences → Display → Icons)
+
+thread_local! {
+    /// Whether Voyager's own icons are used (see init_style).
+    static OWN_STYLE: Cell<bool> = const { Cell::new(false) };
+    /// The Win11 icon themes installed (see installed_win11), when the
+    /// Icons setting is Windows 11; empty otherwise.
+    static WIN11_THEMES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The Win11 icon theme (github.com/yeyushengfan258/Win11-icon-theme) to
+/// use, from the names of the installed icon themes' folders: "Win11-dark"
+/// for a dark GTK theme, else "Win11"; a colour variant ("Win11-blue-dark",
+/// blue first) only when the plain one isn't there, and the other brightness only when
+/// none of this one is. None without any Win11 theme.
+pub fn pick_win11<S: AsRef<str>>(installed: &[S], dark: bool) -> Option<String> {
+    let win11: Vec<&str> = installed
+        .iter()
+        .map(|n| n.as_ref())
+        .filter(|n| *n == "Win11" || n.starts_with("Win11-"))
+        .collect();
+    let rank = |n: &str, dark: bool| match (n, dark) {
+        ("Win11-dark", true) | ("Win11", false) => 0,
+        ("Win11-light", false) => 1,
+        // What its install.sh installs by default.
+        ("Win11-blue-dark", true) | ("Win11-blue", false) => 2,
+        _ => 3,
+    };
+    let best = |dark: bool| {
+        win11
+            .iter()
+            .filter(|n| n.ends_with("-dark") == dark)
+            .min_by_key(|n| (rank(n, dark), **n))
+            .map(|n| n.to_string())
+    };
+    best(dark).or_else(|| best(!dark))
+}
+
+/// The Win11 icon themes in GTK's icon theme search path ($XDG_DATA_HOME/
+/// icons, ~/.icons, then each of $XDG_DATA_DIRS' icons; gtk-rs 0.18 has
+/// no binding to ask the theme for it): folders named "Win11..." with an
+/// index.theme.
+pub fn installed_win11() -> Vec<String> {
+    let mut dirs = vec![glib::user_data_dir().join("icons"), glib::home_dir().join(".icons")];
+    dirs.extend(glib::system_data_dirs().into_iter().map(|d| d.join("icons")));
+    let mut names: Vec<String> = dirs
+        .iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().join("index.theme").is_file())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| n.starts_with("Win11"))
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Whether Voyager uses a Win11 icon theme (see init_style): its folders,
+/// drives and places then are the theme's, not Voyager's own.
+pub fn win11_theme() -> bool {
+    WIN11_THEMES.with(|t| !t.borrow().is_empty())
+}
+
+/// Puts the Win11 icon theme for the GTK theme's brightness on Voyager's
+/// GtkSettings, when one is used; again when light or dark changes (see
+/// theme::apply_look).
+pub fn follow_dark() {
+    let pick = WIN11_THEMES.with(|t| pick_win11(&t.borrow(), crate::theme::is_dark()));
+    let (Some(name), Some(settings)) = (pick, gtk::Settings::default()) else { return };
+    let current = settings.gtk_icon_theme_name().map(|n| n.to_string());
+    if current.as_deref() != Some(name.as_str()) {
+        // The desktop's own, to go back to when the theme is removed.
+        DESKTOP_ICON_THEME.with(|d| {
+            if d.borrow().is_none() {
+                *d.borrow_mut() = Some(current);
+            }
+        });
+        settings.set_gtk_icon_theme_name(Some(&name));
+    }
+}
+
+thread_local! {
+    /// The icon theme name GtkSettings had before follow_dark put a Win11
+    /// one there (None until it did).
+    static DESKTOP_ICON_THEME: RefCell<Option<Option<String>>> = const { RefCell::new(None) };
+}
+
+/// Where the Win11 icon theme is downloaded from by install_win11.
+pub const WIN11_REPO: &str = "https://github.com/yeyushengfan258/Win11-icon-theme";
+
+/// The Win11 icon themes' folders in the user's own icon folders
+/// ($XDG_DATA_HOME/icons, ~/.icons): those remove_win11 can delete.
+fn own_win11_dirs() -> Vec<std::path::PathBuf> {
+    [glib::user_data_dir().join("icons"), glib::home_dir().join(".icons")]
+        .iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_str().is_some_and(|n| n == "Win11" || n.starts_with("Win11-")))
+        .filter(|e| e.path().join("index.theme").is_file())
+        .map(|e| e.path())
+        .collect()
+}
+
+/// Whether git, which install_win11 downloads the theme with, is there.
+pub fn can_install_win11() -> bool {
+    glib::find_program_in_path("git").is_some() && glib::find_program_in_path("bash").is_some()
+}
+
+/// Uses the Win11 icon themes installed now (after install_win11 or
+/// remove_win11) when the Icons setting is Windows 11, going back to the
+/// desktop's icon theme when there's none any more. What's shown already
+/// keeps its icons until it's drawn anew.
+fn use_installed_win11() {
+    if !OWN_STYLE.with(|s| s.get()) {
+        return;
+    }
+    let installed = installed_win11();
+    let none = installed.is_empty();
+    WIN11_THEMES.with(|t| *t.borrow_mut() = installed);
+    if none {
+        if let (Some(desktop), Some(settings)) = (DESKTOP_ICON_THEME.with(|d| d.borrow_mut().take()), gtk::Settings::default()) {
+            settings.set_gtk_icon_theme_name(desktop.as_deref());
+        }
+    } else {
+        follow_dark();
+    }
+}
+
+/// Downloads the Win11 icon theme (WIN11_REPO) with git into a folder of
+/// its own and installs it for this user with its install.sh (into
+/// $XDG_DATA_HOME/icons), in a thread; `done` gets the error, if any, in
+/// the main thread.
+pub fn install_win11(done: impl FnOnce(Result<(), String>) + 'static) {
+    let (tx, rx) = async_channel::bounded::<Result<(), String>>(1);
+    std::thread::spawn(move || {
+        let _ = tx.send_blocking(download_and_install_win11());
+    });
+    glib::MainContext::default().spawn_local(async move {
+        let result = rx.recv().await.unwrap_or_else(|_| Err("the installation stopped".into()));
+        if result.is_ok() {
+            use_installed_win11();
+        }
+        done(result);
+    });
+}
+
+fn download_and_install_win11() -> Result<(), String> {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let work = glib::tmp_dir().join(format!("voyager-win11-{}-{stamp}", std::process::id()));
+    std::fs::create_dir(&work).map_err(|e| e.to_string())?;
+    let src = work.join("Win11-icon-theme");
+    let run = |cmd: &mut std::process::Command, what: &str| -> Result<(), String> {
+        let out = cmd.stdin(std::process::Stdio::null()).output().map_err(|e| format!("{what}: {e}"))?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            let err = String::from_utf8_lossy(&out.stderr);
+            let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
+            Err(format!("{what}: {last}"))
+        }
+    };
+    let result = run(
+        std::process::Command::new("git").args(["clone", "--depth", "1", "--quiet", WIN11_REPO]).arg(&src).env("GIT_TERMINAL_PROMPT", "0"),
+        "git clone",
+    )
+    // Its default: Win11 and Win11-dark, in $HOME/.local/share/icons.
+    .and_then(|_| run(std::process::Command::new("bash").arg(src.join("install.sh")).current_dir(&src), "install.sh"));
+    let _ = std::fs::remove_dir_all(&work);
+    result
+}
+
+thread_local! {
+    /// Whether remove_win11 asked for the Win11 icon themes to go when
+    /// Voyager quits (see remove_pending_win11).
+    static REMOVE_WIN11: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Has the Win11 icon themes in the user's own icon folders (see
+/// own_win11_dirs) deleted when Voyager quits; those installed for all
+/// users stay. Not now: GTK still loads icons from them until Voyager
+/// starts again, and with their files gone those showed as missing.
+pub fn remove_win11() {
+    REMOVE_WIN11.with(|r| r.set(true));
+}
+
+/// Keeps the Win11 icon themes after all (remove_win11 undone).
+pub fn keep_win11() {
+    REMOVE_WIN11.with(|r| r.set(false));
+}
+
+/// Whether the Win11 icon themes go when Voyager quits (remove_win11).
+pub fn win11_removal_pending() -> bool {
+    REMOVE_WIN11.with(|r| r.get())
+}
+
+/// Deletes the Win11 icon themes when remove_win11 asked for it; when
+/// Voyager quits.
+pub fn remove_pending_win11() {
+    if !win11_removal_pending() {
+        return;
+    }
+    for dir in own_win11_dirs() {
+        if let Err(e) = std::fs::remove_dir_all(&dir) {
+            eprintln!("voyager: couldn't remove {}: {e}", dir.display());
+        }
+    }
+}
+
+/// The theme names Voyager has its own icons for, and those icons: full
+/// colour folders for the file area and the side pane, Fluent UI System
+/// Icons (data/icons/fluent) for buttons and the side pane's places.
+const OWN_ICONS: &[(&str, &str)] = &[
+    ("folder", "voyager-folder"),
+    ("inode-directory", "voyager-folder"),
+    ("folder-documents", "voyager-folder-documents"),
+    ("folder-download", "voyager-folder-downloads"),
+    ("folder-downloads", "voyager-folder-downloads"),
+    ("folder-music", "voyager-folder-music"),
+    ("folder-pictures", "voyager-folder-pictures"),
+    ("folder-images", "voyager-folder-pictures"),
+    ("folder-videos", "voyager-folder-videos"),
+    ("folder-video", "voyager-folder-videos"),
+    ("user-desktop", "voyager-folder-desktop"),
+    ("folder-desktop", "voyager-folder-desktop"),
+    ("user-home", "voyager-folder-home"),
+    ("folder-home", "voyager-folder-home"),
+    ("folder-symbolic", "voyager-folder-symbolic"),
+    ("inode-directory-symbolic", "voyager-folder-symbolic"),
+    ("go-previous-symbolic", "voyager-back-symbolic"),
+    ("go-next-symbolic", "voyager-forward-symbolic"),
+    ("go-up-symbolic", "voyager-up-symbolic"),
+    ("view-refresh-symbolic", "voyager-refresh-symbolic"),
+    ("pan-end-symbolic", "voyager-chevron-right-symbolic"),
+    ("pan-down-symbolic", "voyager-chevron-down-symbolic"),
+    ("edit-find-symbolic", "voyager-search-symbolic"),
+    ("system-search-symbolic", "voyager-search-symbolic"),
+    ("list-add-symbolic", "voyager-new-symbolic"),
+    ("document-new-symbolic", "voyager-new-symbolic"),
+    ("folder-new-symbolic", "voyager-new-symbolic"),
+    ("edit-cut-symbolic", "voyager-cut-symbolic"),
+    ("edit-copy-symbolic", "voyager-copy-symbolic"),
+    ("edit-paste-symbolic", "voyager-paste-symbolic"),
+    ("document-edit-symbolic", "voyager-edit-symbolic"),
+    ("edit-rename-symbolic", "voyager-rename-symbolic"),
+    ("edit-delete-symbolic", "voyager-delete-symbolic"),
+    ("user-trash-symbolic", "voyager-trash-symbolic"),
+    ("user-trash-full-symbolic", "voyager-trash-symbolic"),
+    ("view-sort-ascending-symbolic", "voyager-sort-symbolic"),
+    ("view-sort-descending-symbolic", "voyager-sort-symbolic"),
+    ("view-grid-symbolic", "voyager-view-symbolic"),
+    ("view-list-symbolic", "voyager-list-symbolic"),
+    ("view-more-horizontal-symbolic", "voyager-more-symbolic"),
+    ("view-more-symbolic", "voyager-more-symbolic"),
+    ("open-menu-symbolic", "voyager-more-symbolic"),
+    ("sidebar-show-right-symbolic", "voyager-details-pane-symbolic"),
+    ("view-right-pane-symbolic", "voyager-details-pane-symbolic"),
+    ("view-dual-symbolic", "voyager-split-symbolic"),
+    ("user-home-symbolic", "voyager-home-symbolic"),
+    ("go-home-symbolic", "voyager-home-symbolic"),
+    ("user-desktop-symbolic", "voyager-desktop-symbolic"),
+    ("folder-documents-symbolic", "voyager-documents-symbolic"),
+    ("folder-download-symbolic", "voyager-downloads-symbolic"),
+    ("folder-music-symbolic", "voyager-music-symbolic"),
+    ("folder-pictures-symbolic", "voyager-pictures-symbolic"),
+    ("folder-videos-symbolic", "voyager-videos-symbolic"),
+    ("computer-symbolic", "voyager-this-pc-symbolic"),
+    ("drive-harddisk-symbolic", "voyager-drive-symbolic"),
+    ("drive-harddisk-system-symbolic", "voyager-drive-symbolic"),
+    ("network-workgroup-symbolic", "voyager-network-symbolic"),
+    ("network-server-symbolic", "voyager-network-symbolic"),
+    ("folder-remote-symbolic", "voyager-network-symbolic"),
+    ("starred-symbolic", "voyager-star-symbolic"),
+    ("emblem-favorite-symbolic", "voyager-star-symbolic"),
+    ("view-pin-symbolic", "voyager-pinned-symbolic"),
+    ("media-eject-symbolic", "voyager-eject-symbolic"),
+    ("window-close-symbolic", "voyager-close-symbolic"),
+];
+
+/// Voyager's own icon for the theme's `name`, if it has one.
+fn own_icon(name: &str) -> Option<&'static str> {
+    OWN_ICONS.iter().find(|(n, _)| *n == name).map(|(_, o)| *o)
+}
+
+/// Where Voyager's own icons are: the source tree's data/icons when run
+/// from it, else the installed ones.
+fn own_icon_dir() -> Option<std::path::PathBuf> {
+    let has = |d: &std::path::Path| d.join("hicolor/scalable/places/voyager-folder.svg").is_file();
+    let dev = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/icons");
+    if has(&dev) {
+        return Some(dev);
+    }
+    // Next to the program (the release tarball), or in its share folder.
+    let exe = std::env::current_exe().ok()?;
+    let beside = exe.parent()?.join("icons");
+    if has(&beside) {
+        return Some(beside);
+    }
+    let installed = exe.parent()?.parent()?.join("share/icons");
+    has(&installed).then_some(installed)
+}
+
+/// Turns Voyager's own icons on or off as the Icons setting says (read at
+/// start). Their folder goes first in the theme's search path, so they're
+/// found also where the theme doesn't look (a run from the source tree).
+pub fn init_style() {
+    let own = crate::config::with(|s| s.icons == "windows11");
+    if own {
+        if let (Some(theme), Some(dir)) = (gtk::IconTheme::default(), own_icon_dir()) {
+            theme.prepend_search_path(dir);
+        }
+        // With the Win11 icon theme installed, it's Voyager's theme.
+        WIN11_THEMES.with(|t| *t.borrow_mut() = installed_win11());
+        follow_dark();
+    }
+    OWN_STYLE.with(|s| s.set(own));
+}
+
+/// Voyager's own icon for `name` as the Icons setting has it: with the
+/// Win11 icon theme, the theme's folders and drives are closer to
+/// Explorer's than Voyager's, so only its Fluent glyphs are used.
+fn own_styled(name: &str) -> Option<&'static str> {
+    own_icon(name).filter(|o| !win11_theme() || !(o.starts_with("voyager-folder") || o.starts_with("voyager-drive")))
+}
+
+/// The icon to show for the theme's icon `name`: Voyager's own one when it
+/// has one and the Icons setting is Windows 11, else `name`.
+pub fn styled(name: &str) -> &str {
+    if OWN_STYLE.with(|s| s.get()) {
+        if let Some(own) = own_styled(name) {
+            return own;
+        }
+    }
+    name
+}
+
+/// `icon` with Voyager's own icon first, when it has one for one of its
+/// names (and the Icons setting is Windows 11); its emblems kept.
+pub fn styled_icon(icon: &gio::Icon) -> gio::Icon {
+    if !OWN_STYLE.with(|s| s.get()) {
+        return icon.clone();
+    }
+    if let Some(em) = icon.downcast_ref::<gio::EmblemedIcon>() {
+        let base = em.icon();
+        let styled = styled_icon(&base);
+        if styled == base {
+            return icon.clone();
+        }
+        let with = gio::EmblemedIcon::new(&styled, None::<&gio::Emblem>);
+        for emblem in em.emblems() {
+            with.add_emblem(&emblem);
+        }
+        return with.upcast();
+    }
+    let Some(themed) = icon.downcast_ref::<gio::ThemedIcon>() else {
+        return icon.clone();
+    };
+    let names: Vec<String> = themed.names().iter().map(|n| n.to_string()).collect();
+    if win11_theme() {
+        if let Some(colour) = names.first().and_then(|n| win11_colour(n)) {
+            return colour;
+        }
+    }
+    match own_for(&names).filter(|own| has_own(own)) {
+        Some(own) => gio::ThemedIcon::new(own).upcast(),
+        None => icon.clone(),
+    }
+}
+
+/// Whether the icon theme finds Voyager's own icon `own`. GTK looks a
+/// themed icon's names up theme by theme, not name by name, so the
+/// theme's "folder" would win over "voyager-folder" (which is in hicolor,
+/// looked in last) if both were names of one icon: the own icon goes
+/// alone when the theme finds it, the theme's names when it doesn't.
+fn has_own(own: &str) -> bool {
+    gtk::IconTheme::default().is_some_and(|t| t.has_icon(own))
+}
+
+/// Voyager's own icon for the first of `names` (a themed icon's, best
+/// first) it has one for.
+fn own_for(names: &[String]) -> Option<&'static str> {
+    names.iter().find_map(|n| own_styled(n))
+}
+
+/// The Win11 icon theme's full-colour icon for the navigation pane, for
+/// the theme's `name` (with or without "-symbolic"), as Explorer's pane
+/// has them: the special folders' own icons, a PC, the network and
+/// drives. None for what Voyager's own icons stay for: Home's house (the
+/// theme's user-home is a monitor at 16 px and a folder above, its
+/// go-home a monochrome glyph).
+fn pane_win11(name: &str) -> Option<&'static str> {
+    let base = name.strip_suffix("-symbolic").unwrap_or(name);
+    Some(match base {
+        "computer" => "computer",
+        "network-workgroup" | "network-server" | "network-wired" | "folder-remote" => "network-workgroup",
+        "user-trash" => "user-trash",
+        "user-trash-full" => "user-trash-full",
+        "user-desktop" | "folder-desktop" => "user-desktop",
+        "folder-documents" => "folder-documents",
+        "folder-download" | "folder-downloads" => "folder-download",
+        "folder-pictures" | "folder-images" => "folder-pictures",
+        "folder-music" => "folder-music",
+        "folder-videos" | "folder-video" => "folder-videos",
+        "folder" | "inode-directory" => "folder",
+        b if b.starts_with("drive-optical") || b.starts_with("media-optical") => "drive-optical",
+        b if b.starts_with("drive-removable-media") || b.starts_with("media-removable") || b.starts_with("media-flash") => "drive-removable-media",
+        b if b.starts_with("drive-") || b.starts_with("media-") => "drive-harddisk",
+        _ => return None,
+    })
+}
+
+/// The Win11 icon theme's folders (and the special ones), for a themed
+/// icon's `name`: the names to look for, best first. Only its scalable
+/// folder has them in colour; its 16, 22 and 24 px ones are mostly
+/// monochrome line glyphs (Desktop, Music, Pictures, Videos, Home), which
+/// GTK may pick at small sizes and Explorer doesn't have.
+fn win11_folder_names(name: &str) -> Option<&'static [&'static str]> {
+    Some(match name {
+        "folder" | "inode-directory" => &["folder"],
+        "user-desktop" | "folder-desktop" => &["folder-desktop", "user-desktop"],
+        "folder-documents" => &["folder-documents"],
+        "folder-download" | "folder-downloads" => &["folder-download"],
+        "folder-pictures" | "folder-images" => &["folder-pictures", "folder-images"],
+        "folder-music" => &["folder-music"],
+        "folder-videos" | "folder-video" => &["folder-videos"],
+        "user-home" | "folder-home" => &["folder-home", "user-home"],
+        _ => return None,
+    })
+}
+
+/// Whether an icon file is one of a theme's scalable ones (its colour
+/// folders in the Win11 theme), not a fixed size's.
+fn is_scalable_file(path: &std::path::Path) -> bool {
+    path.parent().and_then(|d| d.file_name()).is_some_and(|d| d == "scalable")
+}
+
+thread_local! {
+    /// win11_colour's icons, by icon theme and name.
+    static WIN11_COLOUR: RefCell<HashMap<(String, String), Option<gio::Icon>>> = RefCell::new(HashMap::new());
+}
+
+/// The Win11 icon theme's full-colour folder for a themed icon's `name`
+/// (see win11_folder_names), as its scalable file, so that it's drawn in
+/// colour at every size; Voyager's own folder when the theme has none in
+/// colour. None for other names.
+fn win11_colour(name: &str) -> Option<gio::Icon> {
+    let names = win11_folder_names(name)?;
+    let theme = gtk::IconTheme::default()?;
+    let theme_name = gtk::Settings::default().and_then(|s| s.gtk_icon_theme_name()).map(|n| n.to_string()).unwrap_or_default();
+    WIN11_COLOUR.with(|c| {
+        c.borrow_mut()
+            .entry((theme_name, name.to_string()))
+            .or_insert_with(|| {
+                // At the scalable folder's own size (64), which no fixed
+                // size is closer to.
+                let file = names.iter().find_map(|n| {
+                    theme
+                        .lookup_icon(n, 64, gtk::IconLookupFlags::empty())
+                        .and_then(|i| i.filename())
+                        .filter(|f| is_scalable_file(f))
+                });
+                match file {
+                    Some(f) => Some(gio::FileIcon::new(&gio::File::for_path(f)).upcast()),
+                    None => own_icon(name).filter(|o| has_own(o)).map(|o| gio::ThemedIcon::new(o).upcast()),
+                }
+            })
+            .clone()
+    })
+}
+
+/// The navigation pane's own icon for the theme's `name` (with or without
+/// "-symbolic"), as Explorer's pane has them: the yellow folders for
+/// folders, Fluent UI icons for Home, This PC, Network and drives.
+fn pane_own(name: &str) -> Option<&'static str> {
+    let base = name.strip_suffix("-symbolic").unwrap_or(name);
+    match base {
+        "user-home" | "go-home" | "folder-home" => Some("voyager-home-symbolic"),
+        "computer" => Some("voyager-this-pc-symbolic"),
+        "network-workgroup" | "network-server" | "network-wired" | "folder-remote" => Some("voyager-network-symbolic"),
+        "user-trash" | "user-trash-full" => Some("voyager-trash-symbolic"),
+        "starred" | "emblem-favorite" => Some("voyager-star-symbolic"),
+        b if b.starts_with("drive-") || b.starts_with("media-") => Some("voyager-drive-symbolic"),
+        b => own_icon(b).filter(|o| !o.ends_with("-symbolic")),
+    }
+}
+
+/// The navigation pane's icon for a place's `icon` (often symbolic): when
+/// the Icons setting is Windows 11, the Win11 icon theme's full-colour one
+/// (see pane_win11) when it's used and has it, else Voyager's own one (see
+/// pane_own) when the theme finds it; None otherwise.
+pub fn pane_icon(icon: &gio::Icon) -> Option<gio::Icon> {
+    if !OWN_STYLE.with(|s| s.get()) {
+        return None;
+    }
+    let themed = icon.downcast_ref::<gio::ThemedIcon>()?;
+    if win11_theme() {
+        let theme = gtk::IconTheme::default()?;
+        if let Some(name) = themed.names().iter().filter_map(|n| pane_win11(n)).find(|n| theme.has_icon(n)) {
+            // Folders as their scalable, full-colour files (see win11_colour).
+            return Some(win11_colour(name).unwrap_or_else(|| gio::ThemedIcon::new(name).upcast()));
+        }
+    }
+    let own = themed.names().iter().find_map(|n| pane_own(n))?;
+    has_own(own).then(|| gio::ThemedIcon::new(own).upcast())
+}
+
+/// `own` (one of Voyager's own icons) when the Icons setting is Windows 11,
+/// else the theme's `system`: for a button whose theme icon stands for
+/// other things too (Rename's pencil is also the location bar's).
+pub fn own_or(own: &'static str, system: &'static str) -> &'static str {
+    if OWN_STYLE.with(|s| s.get()) { own } else { system }
+}
+
+#[cfg(test)]
+mod style_tests {
+    use super::*;
+
+    #[test]
+    fn folders_get_the_yellow_folder_first() {
+        let names: Vec<String> = ["folder-documents", "folder"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(own_for(&names), Some("voyager-folder-documents"));
+        let names: Vec<String> = ["text-plain", "text-x-generic"].iter().map(|s| s.to_string()).collect();
+        assert!(own_for(&names).is_none());
+    }
+
+    #[test]
+    fn the_pane_gets_yellow_folders_and_fluent_places() {
+        assert_eq!(pane_own("folder-pictures-symbolic"), Some("voyager-folder-pictures"));
+        assert_eq!(pane_own("folder-symbolic"), Some("voyager-folder"));
+        assert_eq!(pane_own("user-desktop-symbolic"), Some("voyager-folder-desktop"));
+        assert_eq!(pane_own("folder-download-symbolic"), Some("voyager-folder-downloads"));
+        assert_eq!(pane_own("user-home-symbolic"), Some("voyager-home-symbolic"));
+        assert_eq!(pane_own("computer-symbolic"), Some("voyager-this-pc-symbolic"));
+        assert_eq!(pane_own("network-workgroup-symbolic"), Some("voyager-network-symbolic"));
+        assert_eq!(pane_own("drive-removable-media-usb-symbolic"), Some("voyager-drive-symbolic"));
+        assert_eq!(pane_own("text-x-generic"), None);
+    }
+
+    #[test]
+    fn the_win11_theme_is_picked_by_brightness_plain_first() {
+        let all = ["Adwaita", "Win11-blue", "Win11-blue-dark", "Win11", "Win11-dark", "hicolor"];
+        assert_eq!(pick_win11(&all, false).as_deref(), Some("Win11"));
+        assert_eq!(pick_win11(&all, true).as_deref(), Some("Win11-dark"));
+        let colours = ["Win11-red-dark", "Win11-black", "Win11-blue", "Win11-blue-dark", "Win11-red"];
+        assert_eq!(pick_win11(&colours, false).as_deref(), Some("Win11-blue"));
+        assert_eq!(pick_win11(&colours, true).as_deref(), Some("Win11-blue-dark"));
+        // Only one brightness installed: that one rather than none.
+        assert_eq!(pick_win11(&["Win11"], true).as_deref(), Some("Win11"));
+        assert_eq!(pick_win11(&["Win11-dark"], false).as_deref(), Some("Win11-dark"));
+        assert_eq!(pick_win11(&["Adwaita", "Win10Sur", "Windows11"], false), None);
+        assert_eq!(pick_win11::<&str>(&[], true), None);
+    }
+
+    #[test]
+    fn the_pane_gets_win11s_colour_places() {
+        assert_eq!(pane_win11("folder-download-symbolic"), Some("folder-download"));
+        assert_eq!(pane_win11("folder-pictures-symbolic"), Some("folder-pictures"));
+        assert_eq!(pane_win11("user-desktop-symbolic"), Some("user-desktop"));
+        // Home keeps Voyager's house, This PC the theme's monitor.
+        assert_eq!(pane_win11("user-home-symbolic"), None);
+        assert_eq!(pane_win11("go-home-symbolic"), None);
+        assert_eq!(pane_win11("computer-symbolic"), Some("computer"));
+        assert_eq!(pane_win11("network-workgroup-symbolic"), Some("network-workgroup"));
+        assert_eq!(pane_win11("drive-removable-media-usb-symbolic"), Some("drive-removable-media"));
+        assert_eq!(pane_win11("media-optical-dvd-symbolic"), Some("drive-optical"));
+        assert_eq!(pane_win11("drive-harddisk-system-symbolic"), Some("drive-harddisk"));
+        assert_eq!(pane_win11("starred-symbolic"), None);
+        assert_eq!(pane_win11("text-x-generic"), None);
+    }
+
+    #[test]
+    fn win11_folders_come_from_its_scalable_icons() {
+        assert_eq!(win11_folder_names("user-desktop"), Some(&["folder-desktop", "user-desktop"][..]));
+        assert_eq!(win11_folder_names("folder-download"), Some(&["folder-download"][..]));
+        assert_eq!(win11_folder_names("folder-images"), Some(&["folder-pictures", "folder-images"][..]));
+        assert_eq!(win11_folder_names("inode-directory"), Some(&["folder"][..]));
+        assert_eq!(win11_folder_names("computer"), None);
+        assert_eq!(win11_folder_names("folder-download-symbolic"), None);
+        assert!(is_scalable_file(std::path::Path::new("/usr/share/icons/Win11/places/scalable/folder-download.svg")));
+        assert!(!is_scalable_file(std::path::Path::new("/usr/share/icons/Win11/places/24/folder-download.svg")));
+    }
+
+    #[test]
+    fn every_own_icon_is_in_data() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/icons/hicolor/scalable");
+        for (_, own) in OWN_ICONS {
+            let sub = if own.ends_with("-symbolic") { "actions" } else { "places" };
+            assert!(dir.join(sub).join(format!("{own}.svg")).is_file(), "{own} missing");
+        }
+    }
+
+    #[test]
+    fn styled_follows_the_setting() {
+        OWN_STYLE.with(|s| s.set(false));
+        assert_eq!(styled("go-previous-symbolic"), "go-previous-symbolic");
+        OWN_STYLE.with(|s| s.set(true));
+        assert_eq!(styled("go-previous-symbolic"), "voyager-back-symbolic");
+        assert_eq!(styled("text-x-generic"), "text-x-generic");
+        OWN_STYLE.with(|s| s.set(false));
+    }
+}
+

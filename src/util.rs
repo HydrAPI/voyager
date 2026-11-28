@@ -167,15 +167,18 @@ pub fn release_memory_soon() {
     });
 }
 
-/// How format_time shows dates: 0 informal, 1 the locale's way, 2 ISO.
+/// How format_time shows dates: 0 informal, 1 the locale's way, 2 ISO,
+/// 3 Windows Explorer's short date and time.
 static DATE_FORMAT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// "informal" (Today 14:00, else 7 Nov 2026 14:00), "locale" (as the
-/// language has it) or "iso" (2026-11-07 14:00:00), as in Caja.
+/// language has it), "iso" (2026-11-07 14:00:00), as in Caja, or
+/// "windows" (the language's short date and the time: 11/07/2026 14:00).
 pub fn set_date_format(name: &str) {
     let v = match name {
         "locale" => 1,
         "iso" => 2,
+        "windows" => 3,
         _ => 0,
     };
     DATE_FORMAT.store(v, std::sync::atomic::Ordering::Relaxed);
@@ -183,6 +186,44 @@ pub fn set_date_format(name: &str) {
 
 pub fn set_iec_units(on: bool) {
     IEC_UNITS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// How the list view's Size column shows file sizes: true for Windows
+/// Explorer's whole kilobytes ("1,234 KB"), false for format_size's.
+static LIST_SIZE_WINDOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// "windows" (Explorer's "16 KB") or "standard" (as format_size has it).
+pub fn set_list_size_format(name: &str) {
+    LIST_SIZE_WINDOWS.store(name != "standard", std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn list_size_windows() -> bool {
+    LIST_SIZE_WINDOWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A file's size in the list view's Size column, as the setting has it.
+pub fn list_size(n: u64) -> String {
+    if list_size_windows() {
+        // TRANSLATORS: the thousands separator in sizes like "1,234 KB".
+        kb_size(n, &crate::i18n::tr(","))
+    } else {
+        format_size(n)
+    }
+}
+
+/// A size as Windows Explorer's Details view shows it: in whole
+/// kilobytes of 1024 bytes, rounded up, with `sep` between thousands.
+pub fn kb_size(n: u64, sep: &str) -> String {
+    let kb = n.div_ceil(1024).to_string();
+    let mut digits = String::new();
+    for (i, c) in kb.chars().enumerate() {
+        if i > 0 && (kb.len() - i) % 3 == 0 {
+            digits.push_str(sep);
+        }
+        digits.push(c);
+    }
+    // TRANSLATORS: a size in kilobytes in the list view, as in Windows Explorer.
+    crate::i18n::fill(&crate::i18n::tr("{n} KB"), &[("n", &digits)])
 }
 
 pub fn format_size(n: u64) -> String {
@@ -333,6 +374,7 @@ pub fn format_time(t: i64) -> String {
     match DATE_FORMAT.load(std::sync::atomic::Ordering::Relaxed) {
         1 => return dt.format("%c").map(|s| s.trim().to_string()).unwrap_or_default(),
         2 => return dt.format("%Y-%m-%d %H:%M:%S").map(|s| s.to_string()).unwrap_or_default(),
+        3 => return short_time(&dt),
         _ => {}
     }
     let Some((today, yesterday)) = recent_days() else {
@@ -358,6 +400,21 @@ pub fn format_time(t: i64) -> String {
         2
     };
     FORMATS.with(|f| dt.format(&f[i]).map(|s| s.trim().to_string()).unwrap_or_default())
+}
+
+/// `t` as Windows Explorer shows dates (the "windows" date format),
+/// whatever the setting is: for Explorer's own pages.
+pub fn format_time_windows(t: i64) -> String {
+    if t <= 0 {
+        return String::new();
+    }
+    local_time(t).map(|dt| short_time(&dt)).unwrap_or_default()
+}
+
+/// A time as Windows Explorer's Details view shows it: the language's
+/// numeric short date and hours and minutes ("7/5/2026 08:12").
+fn short_time(dt: &glib::DateTime) -> String {
+    dt.format("%x %H:%M").map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
 /// (year, month, day)
@@ -1324,6 +1381,18 @@ mod tests {
     }
 
     #[test]
+    fn sizes_in_kilobytes() {
+        assert_eq!(kb_size(0, ","), "0 KB");
+        assert_eq!(kb_size(1, ","), "1 KB");
+        assert_eq!(kb_size(1024, ","), "1 KB");
+        assert_eq!(kb_size(1025, ","), "2 KB");
+        assert_eq!(kb_size(1_263_616, ","), "1,234 KB");
+        assert_eq!(kb_size(1_263_617, ","), "1,235 KB");
+        assert_eq!(kb_size(1024 * 1_234_567, "."), "1.234.567 KB");
+        assert_eq!(kb_size(1024 * 999, ","), "999 KB");
+    }
+
+    #[test]
     fn times() {
         assert_eq!(format_time(0), "");
         assert_eq!(format_time(-5), "");
@@ -1343,6 +1412,13 @@ mod tests {
         assert!(locale.contains("2001") && !locale.contains("Today"), "{locale}");
         assert!(format_time(now.to_unix()).starts_with("Today "));
         assert!(format_time_long(1_000_000_000).contains("September 2001"));
+    }
+
+    #[test]
+    fn short_times() {
+        // In the C locale (tests don't call setlocale), %x is %m/%d/%y.
+        let dt = glib::DateTime::from_local(2026, 7, 5, 8, 12, 30.0).unwrap();
+        assert_eq!(short_time(&dt), "07/05/26 08:12");
     }
 
     #[test]

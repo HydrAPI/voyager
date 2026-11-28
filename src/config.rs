@@ -131,7 +131,8 @@ settings! {
     width: i32 = 1000,
     height: i32 = 650,
     maximized: bool = false,
-    sidebar_width: i32 = 190,
+    /// Explorer's navigation pane is 240 px wide.
+    sidebar_width: i32 = 240,
     show_sidebar: bool = true,
     show_statusbar: bool = true,
     show_toolbar: bool = true,
@@ -153,6 +154,10 @@ settings! {
     status_hidden: bool = false,
     /// Show the tab bar even with one tab (so that tab can be dragged).
     always_show_tabs: bool = false,
+    /// The tabs sit in the window's title bar (a client-side one), as in
+    /// Windows Explorer; off, the window manager draws the title bar and
+    /// the tabs show above the folder. Read when a window opens.
+    title_tabs: bool = true,
     /// Text next to the icons of toolbar buttons (Back, Forward).
     toolbar_text: bool = false,
     /// Shell that runs custom context menu actions, as `<shell> -c <command>`.
@@ -186,10 +191,13 @@ settings! {
     /// Where new tabs go: "in-order" (as Firefox puts them), "after" (right
     /// after the current tab) or "end".
     new_tabs: String = "in-order".into(),
-    /// Button groups at the right end of the location bar.
-    show_zoom_buttons: bool = true,
-    show_view_buttons: bool = true,
-    show_split_button: bool = true,
+    /// Button groups at the right end of the location bar. Explorer has
+    /// no zoom or view buttons there, so they are off unless turned on.
+    show_zoom_buttons: bool = false,
+    show_view_buttons: bool = false,
+    /// Explorer has no split-view button: off unless turned on (View,
+    /// Extra Pane still opens the second pane).
+    show_split_button: bool = false,
     /// The Swap Panes button beside it (shown in split view).
     show_swap_button: bool = true,
     show_info_button: bool = true,
@@ -218,6 +226,13 @@ settings! {
     icon_captions: Vec<String> = crate::details::DEFAULT_CAPTIONS.iter().map(|t| t.to_string()).collect(),
     /// Side pane sections showing only their heading.
     sidebar_collapsed: Vec<String> = vec![],
+    /// How the side pane is laid out: "explorer" (Home, the pinned folders,
+    /// This PC and Network, as Windows 11 Explorer has it) or "sections"
+    /// (Quick access, This PC and Drives and Network under headings).
+    nav_layout: String = "explorer".into(),
+    /// The explorer layout's expanded entries ("computer", "network"):
+    /// both start collapsed.
+    nav_expanded: Vec<String> = vec![],
     /// Mount removable media when inserted (see sidebar::init_automount);
     /// only used without a desktop, whose own setting this is otherwise.
     automount: bool = true,
@@ -282,8 +297,24 @@ settings! {
     /// File sizes in IEC units (KiB, MiB) instead of SI (kB, MB); see
     /// util::format_size.
     iec_units: bool = false,
-    /// How dates are shown: "informal" (Today 14:00), "locale" or "iso".
-    date_format: String = "informal".into(),
+    /// How the list view's Size column shows file sizes: "windows" (whole
+    /// KB, as Windows Explorer) or "standard" (as util::format_size).
+    /// Config files from before it keep "standard" (see load).
+    list_size_format: String = "windows".into(),
+    /// How dates are shown: "windows" (the language's short date and the
+    /// time, as Windows Explorer's Details view), "informal" (Today
+    /// 14:00), "locale" or "iso". Config files from before "windows"
+    /// keep "locale" (see load).
+    date_format: String = "windows".into(),
+    /// The look: "windows11" (Windows 11 File Explorer's colors, font and
+    /// sizes over the GTK theme) or "system" (the GTK theme's, with
+    /// Explorer's shapes); see theme::apply_look.
+    look: String = "windows11".into(),
+    /// Which icons Voyager shows: "windows11" (its own, in Windows 11's
+    /// style: Fluent UI System Icons on buttons and the side pane, yellow
+    /// folders; see icons::style_name) or "system" (the desktop's icon
+    /// theme). Applies when Voyager starts.
+    icons: String = "windows11".into(),
     /// The language of Voyager's texts (a translation's code, "en"), or ""
     /// for the system's; applies when Voyager starts (see i18n).
     language: String = String::new(),
@@ -322,7 +353,9 @@ settings! {
 pub const RENAME_TABS: [&str; 6] = ["case", "insert", "remove", "replace", "enumerate", "regex"];
 /// The Properties window's tabs (not every one shows for every item).
 pub const PROPS_TABS: [&str; 7] = ["basic", "emblems", "permissions", "open-with", "checksums", "notes", "media"];
-pub const SIDEBAR_SECTIONS: [&str; 3] = ["computer", "devices", "bookmarks"];
+/// The side pane's sections in their default order, Quick access first as
+/// in Windows Explorer. A saved order (every setting is written) is kept.
+pub const SIDEBAR_SECTIONS: [&str; 3] = ["bookmarks", "computer", "devices"];
 
 /// The location bar's button groups: zoom, view mode, split view, the info
 /// panel, and the file operations button.
@@ -442,7 +475,16 @@ pub fn migrate_from_arkha() {
 
 fn load() -> Settings {
     let Some(kf) = crate::util::load_settings(&path()) else { return Settings::default() };
-    from_keyfile(&kf)
+    let mut s = from_keyfile(&kf);
+    // Sizes looked as before for those who had Voyager before the setting.
+    if !kf.has_key(GROUP, "list_size_format").unwrap_or(false) {
+        s.list_size_format = "standard".into();
+    }
+    // The same for dates, which were "locale" until then.
+    if !kf.has_key(GROUP, "date_format").unwrap_or(false) {
+        s.date_format = "locale".into();
+    }
+    s
 }
 
 /// The settings in a config file; anything missing or invalid keeps its default.
@@ -491,6 +533,10 @@ fn checked(mut s: Settings) -> Settings {
         .collect();
     s.sidebar_sections = ordered(&s.sidebar_sections, &SIDEBAR_SECTIONS);
     s.sidebar_collapsed.retain(|x| SIDEBAR_SECTIONS.contains(&x.as_str()));
+    if !["explorer", "sections"].contains(&s.nav_layout.as_str()) {
+        s.nav_layout = "explorer".into();
+    }
+    s.nav_expanded.retain(|x| ["computer", "network"].contains(&x.as_str()));
     // The bar: known ids once each; missing ones (items added since it was
     // saved) go after the one they follow by default, or first.
     let mut order: Vec<String> = vec![];
@@ -516,6 +562,9 @@ fn checked(mut s: Settings) -> Settings {
         if !["always", "local", "never"].contains(&field.as_str()) {
             *field = default.clone();
         }
+    }
+    if !["windows11", "system"].contains(&s.icons.as_str()) {
+        s.icons = defaults.icons.clone();
     }
     s.own_colors.retain(|c| gdk::RGBA::parse(c).is_ok());
     s.sidebar_row_height = s.sidebar_row_height.clamp(0, 200);
@@ -675,9 +724,12 @@ mod tests {
                 ("list_levels", _) => list(&def.list_levels[1..]),
                 ("compact_levels", _) => list(&def.compact_levels[1..]),
                 ("sidebar_collapsed", _) => "devices;".into(),
+                ("nav_layout", _) => "sections".into(),
+                ("nav_expanded", _) => "network;".into(),
                 ("hidden_props_tabs", _) => "notes;".into(),
                 ("show_thumbnails" | "text_in_icons" | "count_items", _) => "never".into(),
                 ("own_colors", _) => "#123456;".into(),
+                ("icons", _) => "system".into(),
                 _ if v.parse::<i32>().is_ok() => (v.parse::<i32>().unwrap() + 8).to_string(),
                 _ if v.starts_with('[') => {
                     let mut items: Vec<String> = kf.string_list("General", k).unwrap().iter().map(|x| x.to_string()).collect();
@@ -754,6 +806,17 @@ mod tests {
     }
 
     #[test]
+    fn sidebar_sections_default_and_saved() {
+        // Quick access first, as in Windows Explorer.
+        assert_eq!(Settings::default().sidebar_sections, ["bookmarks", "computer", "devices"]);
+        assert_eq!(from_keyfile(&glib::KeyFile::new()).sidebar_sections, ["bookmarks", "computer", "devices"]);
+        // An order saved before (the old default) stays.
+        let kf = glib::KeyFile::new();
+        kf.set_value("General", "sidebar_sections", "computer;devices;bookmarks;");
+        assert_eq!(from_keyfile(&kf).sidebar_sections, ["computer", "devices", "bookmarks"]);
+    }
+
+    #[test]
     fn incomplete_and_invalid_values() {
         let kf = glib::KeyFile::new();
         let g = "General";
@@ -764,7 +827,7 @@ mod tests {
         kf.set_value(g, "rename_tab_order", "regex;case;nope;case;");
         // Basic can't be hidden; unknown and repeated tabs go.
         kf.set_value(g, "hidden_props_tabs", "notes;basic;nope;notes;media;");
-        kf.set_value(g, "sidebar_sections", "bookmarks;");
+        kf.set_value(g, "sidebar_sections", "devices;");
         kf.set_value(g, "sidebar_collapsed", "devices;network;");
         kf.set_integer(g, "sidebar_row_height", 999);
         kf.set_integer(g, "info_panel_width", 5);
@@ -774,7 +837,7 @@ mod tests {
         assert_eq!(s.bar_order, ["path", "ops", "zoom", "info", "split", "view"]);
         assert_eq!(s.rename_tab_order, ["regex", "case", "insert", "remove", "replace", "enumerate"]);
         assert_eq!(s.hidden_props_tabs, ["notes", "media"]);
-        assert_eq!(s.sidebar_sections, ["bookmarks", "computer", "devices"]);
+        assert_eq!(s.sidebar_sections, ["devices", "bookmarks", "computer"]);
         assert_eq!(s.sidebar_collapsed, ["devices"]);
         assert_eq!(s.sidebar_row_height, 200);
         assert_eq!(s.info_panel_width, 120);

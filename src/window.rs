@@ -302,6 +302,179 @@ pub fn refresh_everywhere(files: &[gio::File]) {
     });
 }
 
+/// One tab of the title bar (see AppWindow::rebuild_title_tabs), showing
+/// `page` of `nb`: a click shows it, a middle click or its button closes it.
+fn title_tab(pane: &Rc<Pane>, nb: &gtk::Notebook, page: &gtk::Widget, selected: bool) -> gtk::EventBox {
+    let ev = gtk::EventBox::new();
+    ev.style_context().add_class("voyager-title-tab");
+    if selected {
+        ev.style_context().add_class("voyager-selected");
+    }
+    let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    // The location's icon, as the address field has it (This PC, Home, ...).
+    let icon = gtk::Image::new();
+    let set_icon = {
+        let (wp, icon) = (Rc::downgrade(pane), icon.downgrade());
+        move || {
+            if let (Some(p), Some(icon)) = (wp.upgrade(), icon.upgrade()) {
+                let name = crumb_icon(&p.current(), &util::home_file()).unwrap_or("folder");
+                icon.set_from_icon_name(Some(crate::icons::styled(name)), gtk::IconSize::Menu);
+            }
+        }
+    };
+    set_icon();
+    // The pane sets its label and tooltip whenever its location changes.
+    for prop in ["label", "tooltip-text"] {
+        let set_icon = set_icon.clone();
+        pane.tab_label.connect_notify_local(Some(prop), move |_, _| set_icon());
+    }
+    bx.pack_start(&icon, false, false, 0);
+    let label = gtk::Label::new(None);
+    label.set_ellipsize(pango::EllipsizeMode::End);
+    label.set_xalign(0.0);
+    let win11 = config::with(|s| s.look != "system");
+    if win11 {
+        // Explorer's tabs: 240px wide, shrinking to 160px when there are
+        // many (the label gives way), then the strip scrolls.
+        ev.set_size_request(160, 40);
+        label.set_width_chars(1);
+        label.set_max_width_chars(22);
+    } else {
+        label.set_width_chars(12);
+        label.set_max_width_chars(20);
+    }
+    // The pane keeps its notebook label up to date: follow it.
+    pane.tab_label.bind_property("label", &label, "label").sync_create().build();
+    pane.tab_label.bind_property("tooltip-text", &ev, "tooltip-text").sync_create().build();
+    bx.pack_start(&label, true, true, 0);
+    let close = gtk::Button::from_icon_name(Some(crate::icons::styled("window-close-symbolic")), gtk::IconSize::Menu);
+    close.set_relief(gtk::ReliefStyle::None);
+    close.set_focus_on_click(false);
+    close.set_tooltip_text(Some(&tr("Close tab")));
+    if win11 {
+        // A 24x24 button with Explorer's 12px dismiss glyph.
+        if let Some(img) = close.image().and_then(|i| i.downcast::<gtk::Image>().ok()) {
+            img.set_pixel_size(12);
+        }
+        close.set_valign(gtk::Align::Center);
+    }
+    let close_pane = {
+        let wp = Rc::downgrade(pane);
+        move || {
+            if let Some(p) = wp.upgrade() {
+                if let Some(s) = owner_of(&p) {
+                    s.close_tab(&p);
+                }
+            }
+        }
+    };
+    {
+        let close_pane = close_pane.clone();
+        close.connect_clicked(move |_| close_pane());
+    }
+    bx.pack_start(&close, false, false, 0);
+    ev.add(&bx);
+    let (nb, page) = (nb.downgrade(), page.downgrade());
+    ev.connect_button_press_event(move |_, e| match e.button() {
+        1 => {
+            if let (Some(nb), Some(page)) = (nb.upgrade(), page.upgrade()) {
+                nb.set_current_page(nb.page_num(&page));
+            }
+            glib::Propagation::Stop
+        }
+        2 => {
+            close_pane();
+            glib::Propagation::Stop
+        }
+        _ => glib::Propagation::Proceed,
+    });
+    // An event box gets no hover state by itself.
+    ev.connect_enter_notify_event(|w, _| {
+        w.set_state_flags(gtk::StateFlags::PRELIGHT, false);
+        glib::Propagation::Proceed
+    });
+    ev.connect_leave_notify_event(|w, e| {
+        if e.detail() != gdk::NotifyType::Inferior {
+            w.unset_state_flags(gtk::StateFlags::PRELIGHT);
+        }
+        glib::Propagation::Proceed
+    });
+    ev
+}
+
+/// The icon of Voyager's own `own` when the icon theme finds it, else the
+/// theme's `fallback`.
+fn own_icon_or(own: &str, fallback: &str) -> gio::Icon {
+    let found = gtk::IconTheme::default().is_some_and(|t| t.has_icon(own));
+    gio::ThemedIcon::new(if found { own } else { fallback }).upcast()
+}
+
+/// Explorer's caption buttons for the title bar: Minimize, Maximize (or
+/// Restore Down while maximized) and Close, flat, 46x32, 10px glyphs.
+fn caption_buttons(window: &gtk::ApplicationWindow) -> gtk::Box {
+    let bx = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    bx.set_valign(gtk::Align::Start);
+    bx.style_context().add_class("voyager-captions");
+    let button = |own: &str, fallback: &str, class: &str, tip: &str| {
+        let b = gtk::Button::new();
+        let img = gtk::Image::from_gicon(&own_icon_or(own, fallback), gtk::IconSize::Menu);
+        img.set_pixel_size(10);
+        b.add(&img);
+        b.set_relief(gtk::ReliefStyle::None);
+        b.set_focus_on_click(false);
+        b.set_can_focus(false);
+        b.set_tooltip_text(Some(tip));
+        b.style_context().add_class("voyager-caption");
+        b.style_context().add_class(class);
+        bx.pack_start(&b, false, false, 0);
+        (b, img)
+    };
+    let (min, _) = button("voyager-caption-minimize-symbolic", "window-minimize-symbolic", "minimize", &tr("Minimize"));
+    let (max, max_img) = button("voyager-caption-maximize-symbolic", "window-maximize-symbolic", "maximize", &tr("Maximize"));
+    let (close, _) = button("voyager-caption-close-symbolic", "window-close-symbolic", "close", &tr("Close"));
+    let w = window.downgrade();
+    min.connect_clicked(move |_| {
+        if let Some(w) = w.upgrade() {
+            w.iconify();
+        }
+    });
+    let w = window.downgrade();
+    max.connect_clicked(move |_| {
+        if let Some(w) = w.upgrade() {
+            if w.is_maximized() {
+                w.unmaximize();
+            } else {
+                w.maximize();
+            }
+        }
+    });
+    let w = window.downgrade();
+    close.connect_clicked(move |_| {
+        if let Some(w) = w.upgrade() {
+            w.close();
+        }
+    });
+    // Two overlapping squares while maximized, as Explorer's Restore Down.
+    let set_max = move |b: &gtk::Button, img: &gtk::Image, maximized: bool| {
+        let (own, fallback, tip) = if maximized {
+            ("voyager-caption-restore-symbolic", "window-restore-symbolic", tr("Restore Down"))
+        } else {
+            ("voyager-caption-maximize-symbolic", "window-maximize-symbolic", tr("Maximize"))
+        };
+        img.set_from_gicon(&own_icon_or(own, fallback), gtk::IconSize::Menu);
+        img.set_pixel_size(10);
+        b.set_tooltip_text(Some(&tip));
+    };
+    window.connect_window_state_event(move |_, e| {
+        if e.changed_mask().contains(gdk::WindowState::MAXIMIZED) {
+            set_max(&max, &max_img, e.new_window_state().contains(gdk::WindowState::MAXIMIZED));
+        }
+        glib::Propagation::Proceed
+    });
+    bx.show_all();
+    bx
+}
+
 fn for_all_panes(f: impl Fn(&Rc<Pane>)) {
     for w in all_windows() {
         for p in w.panes.borrow().iter() {
@@ -331,6 +504,12 @@ pub struct AppWindow {
     /// Set while tabs are moved between our own panes, so the brief moment
     /// with no tabs isn't mistaken for the window being emptied.
     moving_tabs: Cell<bool>,
+    /// The tabs in the title bar (Preferences: Tabs in the title bar), as
+    /// in Explorer: they mirror the main pane's tabs, whose own tab bar is
+    /// hidden then. In split view the panes show their own tab bars again.
+    title_strip: Option<gtk::Box>,
+    /// A rebuild of title_strip is queued.
+    title_pending: Cell<bool>,
     sidebar: Rc<crate::sidebar::Sidebar>,
     paned: gtk::Paned,
     back_btn: gtk::Button,
@@ -347,10 +526,11 @@ pub struct AppWindow {
     ops_pop: gtk::Popover,
     path_box: gtk::Box,
     path_scroll: gtk::ScrolledWindow,
-    crumbs: RefCell<Vec<gio::File>>,
     location_entry: gtk::Entry,
     loc_stack: gtk::Stack,
     search_field: gtk::Entry,
+    /// Explorer's search box at the right end of the address row.
+    quick_search: gtk::Entry,
     /// The pane and folder the search bar was opened for (Ctrl+F, the
     /// toolbar's search button) while it's shown without results: as in
     /// Caja it goes away when that pane goes elsewhere.
@@ -423,9 +603,42 @@ impl AppWindow {
         let vbox = gtk::Box::new(gtk::Orientation::Vertical, 0);
         window.add(&vbox);
 
+        // ---------------- title bar with the tabs (Explorer's)
+        // The "windows11" look: Explorer's title bar, address row and
+        // command bar (sizes in theme.rs; what's built differently here).
+        let win11 = s.look != "system";
+        let title_strip = s.title_tabs.then(|| {
+            let header = gtk::HeaderBar::new();
+            header.style_context().add_class("voyager-titlebar-tabs");
+            if win11 {
+                // Explorer's three flat 46x32 caption buttons with its
+                // own glyphs, instead of the theme's title buttons.
+                header.set_show_close_button(false);
+                header.pack_end(&caption_buttons(&window));
+            } else {
+                header.set_show_close_button(true);
+            }
+            let strip = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            strip.set_halign(gtk::Align::Start);
+            // The tabs stand on the bottom edge, touching the address row.
+            strip.set_valign(gtk::Align::End);
+            // Many tabs scroll instead of widening the window. The tabs take
+            // the title's place: no title text, as in Explorer.
+            let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+            scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
+            scroll.set_propagate_natural_width(true);
+            scroll.set_hexpand(true);
+            scroll.add(&strip);
+            header.set_custom_title(Some(&scroll));
+            header.show_all();
+            window.set_titlebar(Some(&header));
+            strip
+        });
+
         // ---------------- command bar (Explorer's: New, clipboard, Sort, View)
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-        toolbar.set_border_width(4);
+        // The look's CSS pads it instead (48px tall, as Explorer's).
+        toolbar.set_border_width(if win11 { 0 } else { 4 });
         toolbar.style_context().add_class("primary-toolbar");
         toolbar.style_context().add_class("voyager-commandbar");
         // Button texts, kept to show or hide them (Preferences → Display).
@@ -435,7 +648,7 @@ impl AppWindow {
         let tbtn = |icon: &str, tip: &str, action: &str, label: Option<&str>, always: bool| {
             let b = gtk::Button::new();
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            bx.pack_start(&gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Button), false, false, 0);
+            bx.pack_start(&gtk::Image::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Button), false, false, 0);
             if let Some(l) = label {
                 let l = gtk::Label::new(Some(l));
                 if always {
@@ -453,6 +666,10 @@ impl AppWindow {
             b.set_tooltip_text(Some(tip));
             b.set_action_name(Some(action));
             b.set_focus_on_click(false);
+            if label.is_none() || !always {
+                // 32x32 in the windows11 look, like Explorer's icon buttons.
+                b.style_context().add_class("voyager-icon-button");
+            }
             b
         };
         let back_btn = tbtn("go-previous-symbolic", &tr("Go to the previous visited location (right-click for history)"), "win.back", None, false);
@@ -460,7 +677,8 @@ impl AppWindow {
         let up_btn = tbtn("go-up-symbolic", &tr("Open the parent folder"), "win.up", None, false);
         let reload_btn = tbtn("view-refresh-symbolic", &tr("Reload the current location"), "win.reload", None, false);
         // The navigation buttons sit in front of the address (see locbar).
-        let nav_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let nav_box = gtk::Box::new(gtk::Orientation::Horizontal, if win11 { 4 } else { 0 });
+        nav_box.style_context().add_class("voyager-nav");
         for b in [&back_btn, &fwd_btn, &up_btn, &reload_btn] {
             nav_box.pack_start(b, false, false, 0);
         }
@@ -468,38 +686,49 @@ impl AppWindow {
         let search_btn = gtk::ToggleButton::new();
         {
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            bx.pack_start(&gtk::Image::from_icon_name(Some("edit-find-symbolic"), gtk::IconSize::Button), false, false, 0);
+            bx.pack_start(&gtk::Image::from_icon_name(Some(crate::icons::styled("edit-find-symbolic")), gtk::IconSize::Button), false, false, 0);
             bx.pack_start(&gtk::Label::new(Some(&tr("Search"))), false, false, 0);
             search_btn.add(&bx);
         }
         search_btn.set_relief(gtk::ReliefStyle::None);
         search_btn.set_tooltip_text(Some(&tr("Search documents and folders by name")));
         search_btn.set_focus_on_click(false);
-        let new_btn = tbtn("folder-new-symbolic", &tr("Create a new folder"), "win.new-folder", Some(&tr("New")), true);
-        toolbar.pack_start(&new_btn, false, false, 0);
-        toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
-        for (icon, tip, action) in [
-            ("edit-cut-symbolic", tr("Cut"), "win.cut"),
-            ("edit-copy-symbolic", tr("Copy"), "win.copy"),
-            ("edit-paste-symbolic", tr("Paste"), "win.paste"),
-            ("document-edit-symbolic", tr("Rename"), "win.rename"),
-            ("user-trash-symbolic", tr("Delete"), "win.trash"),
-        ] {
-            toolbar.pack_start(&tbtn(icon, &tip, action, None, false), false, false, 0);
-        }
-        toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
+        // The search box in the address row replaces it; Ctrl+F still opens the bar.
+        search_btn.set_no_show_all(true);
+        search_btn.set_visible(false);
         let menu_button = |icon: &str, label: &str, menu: &gio::Menu| {
             let mb = gtk::MenuButton::new();
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            bx.pack_start(&gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Button), false, false, 0);
+            bx.pack_start(&gtk::Image::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Button), false, false, 0);
             bx.pack_start(&gtk::Label::new(Some(label)), false, false, 0);
-            bx.pack_start(&gtk::Image::from_icon_name(Some("pan-down-symbolic"), gtk::IconSize::Menu), false, false, 0);
+            bx.pack_start(&gtk::Image::from_icon_name(Some(crate::icons::styled("pan-down-symbolic")), gtk::IconSize::Menu), false, false, 0);
             mb.add(&bx);
             mb.set_relief(gtk::ReliefStyle::None);
             mb.set_focus_on_click(false);
             mb.set_menu_model(Some(menu));
             mb
         };
+        // Explorer's New menu: Folder, then the document types (templates).
+        let templates_menu = gio::Menu::new();
+        let new_menu = gio::Menu::new();
+        let new_folder = gio::Menu::new();
+        new_folder.append(Some(&tr("_Folder")), Some("win.new-folder"));
+        new_menu.append_section(None, &new_folder);
+        new_menu.append_section(None, &templates_menu);
+        let new_btn = menu_button("folder-new-symbolic", &tr("New"), &new_menu);
+        new_btn.set_tooltip_text(Some(&tr("Create a new folder or document")));
+        toolbar.pack_start(&new_btn, false, false, 0);
+        toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
+        for (icon, tip, action) in [
+            ("edit-cut-symbolic", tr("Cut"), "win.cut"),
+            ("edit-copy-symbolic", tr("Copy"), "win.copy"),
+            ("edit-paste-symbolic", tr("Paste"), "win.paste"),
+            (crate::icons::own_or("voyager-rename-symbolic", "document-edit-symbolic"), tr("Rename"), "win.rename"),
+            ("user-trash-symbolic", tr("Delete"), "win.trash"),
+        ] {
+            toolbar.pack_start(&tbtn(icon, &tip, action, None, false), false, false, 0);
+        }
+        toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
         let sort_menu = gio::Menu::new();
         sort_menu.append_section(None, &menus::sort_section(false));
         sort_menu.append_section(None, &menus::sort_section(true));
@@ -508,36 +737,74 @@ impl AppWindow {
         sort_order.append(Some(&tr("_Folders Before Files")), Some("win.folders-first"));
         sort_menu.append_section(None, &sort_order);
         toolbar.pack_start(&menu_button("view-sort-descending-symbolic", &tr("Sort"), &sort_menu), false, false, 0);
+        // Explorer's View menu: the layouts, then the Show submenu.
         let view_menu = gio::Menu::new();
         let modes = gio::Menu::new();
-        for (label, action) in [(n_("_Icons"), "win.view-mode::icon"), (n_("_List"), "win.view-mode::list"), (n_("_Compact"), "win.view-mode::compact"), (n_("C_olumns"), "win.view-mode::columns")] {
+        for (label, action) in [
+            (n_("E_xtra Large Icons"), "win.explorer-view::xl"),
+            (n_("_Large Icons"), "win.explorer-view::l"),
+            (n_("_Medium Icons"), "win.explorer-view::m"),
+            (n_("_Small Icons"), "win.explorer-view::s"),
+            (n_("L_ist"), "win.explorer-view::list"),
+            (n_("_Details"), "win.explorer-view::details"),
+        ] {
             modes.append(Some(&tr(label)), Some(action));
         }
         view_menu.append_section(None, &modes);
-        let zoom = gio::Menu::new();
-        for (label, action) in [(n_("Zoom _In"), "win.zoom-in"), (n_("Zoom _Out"), "win.zoom-out"), (n_("Normal Si_ze"), "win.zoom-normal")] {
-            zoom.append(Some(&tr(label)), Some(action));
+        let columns = gio::Menu::new();
+        columns.append(Some(&tr("C_olumns")), Some("win.view-mode::columns"));
+        view_menu.append_section(None, &columns);
+        let show_items = gio::Menu::new();
+        for (label, action) in [(n_("_Navigation Pane"), "win.show-sidebar"), (n_("D_etails Pane"), "win.info-panel"), (n_("_Hidden Items"), "win.show-hidden")] {
+            show_items.append(Some(&tr(label)), Some(action));
         }
-        view_menu.append_section(None, &zoom);
         let show = gio::Menu::new();
-        for (label, action) in [(n_("Show _Hidden Files"), "win.show-hidden"), (n_("_Side Pane"), "win.show-sidebar"), (n_("_Info Panel"), "win.info-panel"), (n_("St_atusbar"), "win.show-statusbar")] {
-            show.append(Some(&tr(label)), Some(action));
-        }
+        show.append_submenu(Some(&tr("S_how")), &show_items);
         view_menu.append_section(None, &show);
         toolbar.pack_start(&menu_button("view-grid-symbolic", &tr("View"), &view_menu), false, false, 0);
+        // Explorer's "See more" (…) menu.
+        let more_menu = gio::Menu::new();
+        let more_undo = gio::Menu::new();
+        more_undo.append(Some(&tr("_Undo")), Some("win.undo"));
+        more_menu.append_section(None, &more_undo);
+        let more_sel = gio::Menu::new();
+        for (label, action) in [(n_("Select _All"), "win.select-all"), (n_("Select _None"), "win.select-none"), (n_("_Invert Selection"), "win.invert-selection")] {
+            more_sel.append(Some(&tr(label)), Some(action));
+        }
+        more_menu.append_section(None, &more_sel);
+        let more_props = gio::Menu::new();
+        more_props.append(Some(&tr("_Properties")), Some("win.properties"));
+        more_props.append(Some(&tr("_Options")), Some("win.preferences"));
+        more_menu.append_section(None, &more_props);
+        let more_btn = gtk::MenuButton::new();
+        let more_icon = gio::ThemedIcon::from_names(&["view-more-horizontal-symbolic", "view-more-symbolic"]);
+        more_btn.add(&gtk::Image::from_gicon(&crate::icons::styled_icon(&more_icon.upcast()), gtk::IconSize::Button));
+        more_btn.set_relief(gtk::ReliefStyle::None);
+        more_btn.set_focus_on_click(false);
+        more_btn.set_tooltip_text(Some(&tr("See more")));
+        more_btn.set_menu_model(Some(&more_menu));
+        more_btn.style_context().add_class("voyager-icon-button");
+        toolbar.pack_start(&more_btn, false, false, 0);
         toolbar.pack_end(&search_btn, false, false, 0);
         let spinner = gtk::Spinner::new();
         toolbar.pack_end(&spinner, false, false, 6);
 
         // ---------------- location bar
-        let locbar = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        locbar.set_border_width(4);
+        // Explorer: 8px between the navigation buttons, the address and
+        // the search box; the look's CSS pads the row to 48px.
+        let locbar = gtk::Box::new(gtk::Orientation::Horizontal, if win11 { 8 } else { 4 });
+        locbar.set_border_width(if win11 { 0 } else { 4 });
         locbar.style_context().add_class("voyager-locbar");
         locbar.pack_start(&nav_box, false, false, 0);
         let loc_toggle = gtk::ToggleButton::new();
-        loc_toggle.add(&gtk::Image::from_icon_name(Some("document-edit-symbolic"), gtk::IconSize::Button));
+        loc_toggle.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("document-edit-symbolic")), gtk::IconSize::Button));
         loc_toggle.set_tooltip_text(Some(&tr("Toggle between button and text-based location bar (Ctrl+L)")));
         loc_toggle.set_focus_on_click(false);
+        // Explorer has no edit button: a click on the address field's empty
+        // part switches to the text field (see the path viewport's signal).
+        // The toggle stays as the text mode's state, hidden.
+        loc_toggle.set_no_show_all(true);
+        loc_toggle.set_visible(false);
         // The path (edit toggle + breadcrumbs or text) is one item that the
         // button groups can be dragged to either side of.
         let path_area = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -549,6 +816,9 @@ impl AppWindow {
         let path_scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
         path_scroll.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
         path_scroll.add(&path_box);
+        if let Some(vp) = path_scroll.child() {
+            vp.add_events(gdk::EventMask::BUTTON_PRESS_MASK);
+        }
         path_scroll.set_hexpand(true);
         path_scroll.style_context().add_class("voyager-address");
         let location_entry = gtk::Entry::new();
@@ -558,7 +828,7 @@ impl AppWindow {
         // searches; see the search bar's signals).
         let search_field = gtk::Entry::new();
         search_field.set_hexpand(true);
-        search_field.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some("edit-find-symbolic"));
+        search_field.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some(crate::icons::styled("edit-find-symbolic")));
         let search_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let search_label = gtk::Label::with_mnemonic(&tr("_Search:"));
         search_label.set_mnemonic_widget(Some(&search_field));
@@ -579,7 +849,7 @@ impl AppWindow {
             ("zoom-original-symbolic", "win.zoom-normal", n_("Normal size")),
             ("zoom-in-symbolic", "win.zoom-in", n_("Zoom in")),
         ] {
-            let b = gtk::Button::from_icon_name(Some(icon), gtk::IconSize::Button);
+            let b = gtk::Button::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Button);
             b.set_action_name(Some(act));
             b.set_tooltip_text(Some(&tr(tip)));
             b.set_focus_on_click(false);
@@ -597,7 +867,7 @@ impl AppWindow {
             let b = gtk::ToggleButton::new();
             // view-column isn't in every theme (Adwaita lacks it).
             let names = [icon, "view-paged-symbolic"];
-            b.add(&gtk::Image::from_gicon(&gio::ThemedIcon::from_names(&names), gtk::IconSize::Button));
+            b.add(&gtk::Image::from_gicon(&crate::icons::styled_icon(&gio::ThemedIcon::from_names(&names).upcast()), gtk::IconSize::Button));
             b.set_action_name(Some("win.view-mode"));
             b.set_action_target_value(Some(&target.to_variant()));
             b.set_tooltip_text(Some(tip));
@@ -618,8 +888,18 @@ impl AppWindow {
             view_box.pack_start(&b, false, false, 0);
         }
         locbar.pack_start(&view_box, false, false, 3);
+        // Explorer's search box: always there, a quarter of the row.
+        let quick_search = gtk::Entry::new();
+        quick_search.set_width_chars(28);
+        if win11 {
+            // Explorer's search box keeps its width (about 260px).
+            quick_search.set_size_request(260, -1);
+        }
+        quick_search.style_context().add_class("voyager-search");
+        quick_search.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some(crate::icons::styled("edit-find-symbolic")));
+        locbar.pack_start(&quick_search, false, false, if win11 { 0 } else { 3 });
         let split_btn = gtk::ToggleButton::new();
-        split_btn.add(&gtk::Image::from_icon_name(Some("view-dual-symbolic"), gtk::IconSize::Button));
+        split_btn.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("view-dual-symbolic")), gtk::IconSize::Button));
         split_btn.set_action_name(Some("win.split-view"));
         split_btn.set_tooltip_text(Some(&tr("Split view: show a second pane")));
         split_btn.set_focus_on_click(false);
@@ -641,7 +921,17 @@ impl AppWindow {
         let info_btn = gtk::ToggleButton::new();
         // A window with a panel on its right; fallbacks for themes without it.
         let info_icon = gio::ThemedIcon::from_names(&["sidebar-show-right-symbolic", "view-right-pane-symbolic", "dialog-information-symbolic"]);
-        info_btn.add(&gtk::Image::from_gicon(&info_icon, gtk::IconSize::Button));
+        let info_image = gtk::Image::from_gicon(&crate::icons::styled_icon(&info_icon.upcast()), gtk::IconSize::Button);
+        if win11 {
+            // Explorer's "Details" button: the icon and the word.
+            let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            bx.pack_start(&info_image, false, false, 0);
+            bx.pack_start(&gtk::Label::new(Some(&tr("Details"))), false, false, 0);
+            info_btn.add(&bx);
+            info_btn.set_relief(gtk::ReliefStyle::None);
+        } else {
+            info_btn.add(&info_image);
+        }
         info_btn.set_action_name(Some("win.info-panel"));
         info_btn.set_tooltip_text(Some(&tr("Info panel: the selected item's picture and details, in this folder (F11)")));
         info_btn.set_focus_on_click(false);
@@ -652,7 +942,7 @@ impl AppWindow {
         ops_btn.set_tooltip_text(Some(&tr("File operations")));
         ops_btn.set_focus_on_click(false);
         let ops_inner = gtk::Box::new(gtk::Orientation::Vertical, 1);
-        ops_inner.add(&gtk::Image::from_icon_name(Some("edit-copy-symbolic"), gtk::IconSize::Button));
+        ops_inner.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("edit-copy-symbolic")), gtk::IconSize::Button));
         let ops_bar = gtk::ProgressBar::new();
         let bar_css = gtk::CssProvider::new();
         let _ = bar_css.load_from_data(b"progressbar trough, progressbar progress { min-height: 2px; } progressbar trough { min-width: 16px; }");
@@ -763,15 +1053,30 @@ impl AppWindow {
         status.set_ellipsize(pango::EllipsizeMode::End);
         status.set_margin_start(6);
         statusbar.pack_start(&status, true, true, 0);
+        // Explorer's two view buttons at the bottom right.
+        let status_views = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        status_views.style_context().add_class("linked");
+        for (icon, target, tip) in [("view-list-symbolic", "list", tr("Details")), ("view-grid-symbolic", "icon", tr("Large icons"))] {
+            let b = gtk::ToggleButton::new();
+            b.add(&gtk::Image::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Menu));
+            b.set_relief(gtk::ReliefStyle::None);
+            b.set_action_name(Some("win.view-mode"));
+            b.set_action_target_value(Some(&target.to_variant()));
+            b.set_tooltip_text(Some(&tip));
+            b.set_focus_on_click(false);
+            status_views.pack_start(&b, false, false, 0);
+        }
+        statusbar.pack_end(&status_views, false, false, 0);
 
         let menubar_model = gio::Menu::new();
         let bookmarks_menu = gio::Menu::new();
-        let templates_menu = gio::Menu::new();
 
         let this = Rc::new(AppWindow {
             window: window.clone(),
             active_nb: RefCell::new(notebook.clone()),
             moving_tabs: Cell::new(false),
+            title_strip,
+            title_pending: Cell::new(false),
             notebook,
             notebook2,
             split,
@@ -790,10 +1095,10 @@ impl AppWindow {
             ops_pop,
             path_box,
             path_scroll,
-            crumbs: RefCell::new(vec![]),
             location_entry,
             loc_stack,
             search_field,
+            quick_search,
             search_pane: RefCell::new(None),
             search_btn,
             search_syncing: Cell::new(false),
@@ -1064,6 +1369,11 @@ impl AppWindow {
                 p.select_all();
             }
         });
+        self.add("select-none", |w| {
+            if let Some(p) = w.current_pane() {
+                p.select_none();
+            }
+        });
         self.add("invert-selection", |w| {
             if let Some(p) = w.current_pane() {
                 p.invert_selection();
@@ -1162,16 +1472,19 @@ impl AppWindow {
         self.add("zoom-in", |w| {
             if let Some(p) = w.current_pane() {
                 p.zoom(1);
+                w.set_state("explorer-view", explorer_view(p.mode()).to_variant());
             }
         });
         self.add("zoom-out", |w| {
             if let Some(p) = w.current_pane() {
                 p.zoom(-1);
+                w.set_state("explorer-view", explorer_view(p.mode()).to_variant());
             }
         });
         self.add("zoom-normal", |w| {
             if let Some(p) = w.current_pane() {
                 p.zoom_reset();
+                w.set_state("explorer-view", explorer_view(p.mode()).to_variant());
             }
         });
         self.add("add-bookmark", |w| {
@@ -1281,6 +1594,8 @@ impl AppWindow {
                 w.set_state("show-hidden", v.to_variant());
             }
             for_all_panes(|p| p.set_show_hidden(v));
+            // The navigation pane's tree lists hidden folders or not.
+            crate::sidebar::refresh_all();
         });
         // The info panel, shown per folder (see Pane::set_info_panel).
         self.add_toggle("info-panel", false, |w, v| {
@@ -1359,7 +1674,22 @@ impl AppWindow {
                 }
                 p.user_chose_mode(ViewMode::from_str(&v));
                 p.grab_focus();
+                w.set_state("explorer-view", explorer_view(p.mode()).to_variant());
             }
+        });
+        // Explorer's layouts: the icon sizes are the icon view at four zoom
+        // levels, List is the compact view and Details the list view.
+        self.add_radio("explorer-view", explorer_view(ViewMode::from_str(&s.default_view)), |w, v| {
+            let Some(p) = w.current_pane() else { return };
+            let mode = match v.as_str() {
+                "list" => "compact",
+                "details" => "list",
+                _ => "icon",
+            };
+            if let Some(size) = explorer_icon_size(&v) {
+                p.set_icon_size(size);
+            }
+            w.window.activate_action("view-mode", Some(&mode.to_variant()));
         });
         self.add_radio("sort-by", &s.sort_by, |w, v| {
             if let Some(p) = w.current_pane() {
@@ -1447,22 +1777,24 @@ impl AppWindow {
                     return glib::Propagation::Proceed;
                 }
                 let Some(s) = w.upgrade() else { return glib::Propagation::Proceed };
-                let Some(p) = s.current_pane() else { return glib::Propagation::Proceed };
-                let menu = gtk::Menu::new();
-                for (i, f) in p.history_back().iter().take(15).enumerate() {
-                    let item = gtk::MenuItem::with_label(&f.title());
-                    let pw = Rc::downgrade(&p);
-                    item.connect_activate(move |_| {
-                        if let Some(p) = pw.upgrade() {
-                            p.go_back_n(i + 1);
-                        }
-                    });
-                    menu.append(&item);
-                }
-                menu.show_all();
-                menu.set_attach_widget(Some(b));
-                menu.popup_at_widget(b, gdk::Gravity::SouthWest, gdk::Gravity::NorthWest, Some(ev));
+                s.popup_history(b.upcast_ref(), gdk::Gravity::SouthWest, gdk::Gravity::NorthWest, Some(ev));
                 glib::Propagation::Stop
+            });
+        }
+        // A click on the address field's empty part (not on a folder or a
+        // chevron) switches to the text field, as in Explorer.
+        if let Some(vp) = self.path_scroll.child().and_then(|c| c.downcast::<gtk::Viewport>().ok()) {
+            let w = w.clone();
+            vp.connect_button_press_event(move |vp, ev| {
+                if ev.button() != 1 || ev.event_type() != gdk::EventType::ButtonPress {
+                    return glib::Propagation::Proceed;
+                }
+                let own = ev.window().is_some_and(|win| Some(&win) == vp.bin_window().as_ref() || Some(&win) == vp.view_window().as_ref());
+                if let (true, Some(s)) = (own, w.upgrade()) {
+                    s.show_location_entry(None);
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
             });
         }
         for nb in [self.notebook.clone(), self.notebook2.clone()] {
@@ -1544,6 +1876,28 @@ impl AppWindow {
                     p.reload();
                 } else {
                     p.start_search(&text);
+                }
+            });
+        }
+        {
+            let w = w.clone();
+            self.quick_search.connect_activate(move |e| {
+                let Some(s) = w.upgrade() else { return };
+                let text = e.text();
+                let Some(p) = s.current_pane() else { return };
+                if text.is_empty() {
+                    return;
+                }
+                if p.is_searching() {
+                    p.set_search_text(&text);
+                    p.reload();
+                } else {
+                    p.start_search(&text);
+                }
+            });
+            self.quick_search.connect_icon_release(|e, pos, _| {
+                if pos == gtk::EntryIconPosition::Secondary {
+                    e.emit_activate();
                 }
             });
             self.search_field.connect_icon_release(|e, pos, _| {
@@ -1811,7 +2165,7 @@ impl AppWindow {
         }
         let tab = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         tab.pack_start(&pane.tab_label, true, true, 0);
-        let close = gtk::Button::from_icon_name(Some("window-close-symbolic"), gtk::IconSize::Menu);
+        let close = gtk::Button::from_icon_name(Some(crate::icons::styled("window-close-symbolic")), gtk::IconSize::Menu);
         close.set_relief(gtk::ReliefStyle::None);
         close.set_focus_on_click(false);
         close.set_tooltip_text(Some(&tr("Close tab")));
@@ -1965,8 +2319,17 @@ impl AppWindow {
             });
         }
         {
+            let w = w.clone();
+            nb.connect_page_reordered(move |_, _, _| {
+                if let Some(s) = w.upgrade() {
+                    s.queue_title_tabs();
+                }
+            });
+        }
+        {
             nb.connect_switch_page(move |nb, page, _| {
                 let Some(s) = w.upgrade() else { return };
+                s.queue_title_tabs();
                 // Tabs opened from now on go after the chosen one.
                 s.last_opened.borrow_mut().take();
                 if *nb != s.active() {
@@ -2277,9 +2640,53 @@ impl AppWindow {
 
     fn update_tabs_visibility(&self) {
         let always = config::with(|s| s.always_show_tabs);
+        let in_title = self.title_strip.is_some() && !self.split_on();
         for nb in [&self.notebook, &self.notebook2] {
-            nb.set_show_tabs(nb.n_pages() > 1 || always);
+            nb.set_show_tabs(!in_title && (nb.n_pages() > 1 || always));
         }
+        self.queue_title_tabs();
+    }
+
+    /// Rebuilds the title bar's tabs once the notebook has settled (it
+    /// signals a switch before the new page is current).
+    fn queue_title_tabs(&self) {
+        if self.title_strip.is_none() || self.title_pending.replace(true) {
+            return;
+        }
+        let win = self.window.clone();
+        glib::idle_add_local_once(move || {
+            if let Some(w) = all_windows().into_iter().find(|w| w.window == win) {
+                w.title_pending.set(false);
+                w.rebuild_title_tabs();
+            }
+        });
+    }
+
+    fn rebuild_title_tabs(&self) {
+        let Some(strip) = &self.title_strip else { return };
+        for c in strip.children() {
+            strip.remove(&c);
+        }
+        if !self.split_on() {
+            let nb = &self.notebook;
+            let current = nb.current_page();
+            for i in 0..nb.n_pages() {
+                let Some(page) = nb.nth_page(Some(i)) else { continue };
+                let pane = self.panes.borrow().iter().find(|p| p.root.upcast_ref::<gtk::Widget>() == &page).cloned();
+                if let Some(pane) = pane {
+                    strip.pack_start(&title_tab(&pane, nb, &page, current == Some(i)), false, false, 0);
+                }
+            }
+        }
+        let add = gtk::Button::from_icon_name(Some(crate::icons::styled("list-add-symbolic")), gtk::IconSize::Menu);
+        add.set_relief(gtk::ReliefStyle::None);
+        add.set_focus_on_click(false);
+        add.set_valign(gtk::Align::Center);
+        add.set_tooltip_text(Some(&tr("New tab")));
+        add.set_action_name(Some("win.new-tab"));
+        add.style_context().add_class("voyager-title-new-tab");
+        strip.pack_start(&add, false, false, 0);
+        strip.show_all();
     }
 
     pub fn current_pane(&self) -> Option<Rc<Pane>> {
@@ -2395,12 +2802,20 @@ impl AppWindow {
         self.sync_search(pane);
         let f = pane.current();
         self.window.set_title(&pane.title());
+        if pane.search_text().is_none() {
+            // TRANSLATORS: the search box's placeholder; {name} is the folder.
+            self.quick_search.set_placeholder_text(Some(&fill(&tr("Search {name}"), &[("name", &pane.title())])));
+            if !self.quick_search.has_focus() {
+                self.quick_search.set_text("");
+            }
+        }
         self.update_crumbs(&f);
         if self.loc_stack.visible_child_name().as_deref() == Some("entry") && !self.location_entry.has_focus() {
             self.set_location_text(&location_text(&f));
         }
         self.sidebar.set_location(&f);
         self.set_state("view-mode", pane.mode().as_str().to_variant());
+        self.set_state("explorer-view", explorer_view(pane.mode()).to_variant());
         self.set_state("info-panel", pane.info_panel_on().to_variant());
         let (by, desc) = pane.sort_state();
         self.set_state("sort-by", by.to_variant());
@@ -2486,39 +2901,30 @@ impl AppWindow {
     // ================================================================ path bar
 
     fn update_crumbs(self: &Rc<Self>, f: &gio::File) {
-        // Keep deeper crumbs if we moved to an ancestor in the same chain.
-        let keep = self.crumbs.borrow().iter().any(|c| c.equal(f));
-        if !keep {
-            let mut chain = vec![];
-            let home = util::home_file();
-            let mut cur = Some(f.clone());
-            while let Some(c) = cur {
-                chain.push(c.clone());
-                if c.equal(&home) {
-                    break;
-                }
-                cur = c.parent();
-            }
-            // Explorer's address starts at This PC.
-            if f.is_native() {
-                chain.push(gio::File::for_uri("computer:///"));
-            }
-            chain.reverse();
-            *self.crumbs.borrow_mut() = chain;
-        }
         for c in self.path_box.children() {
             self.path_box.remove(&c);
         }
         let home = util::home_file();
         let mut active_btn = None;
-        let crumbs = self.crumbs.borrow().clone();
+        let crumbs = crumb_chain(f, &home);
+        // Explorer's address starts with the location's icon and a chevron
+        // listing the top places.
+        {
+            let icon = crumb_icon(f, &home).unwrap_or("folder");
+            let img = gtk::Image::from_icon_name(Some(crate::icons::styled(icon)), gtk::IconSize::Menu);
+            img.style_context().add_class("voyager-address-icon");
+            self.path_box.pack_start(&img, false, false, 0);
+            self.path_box.pack_start(&self.chevron(None), false, false, 0);
+        }
         for c in crumbs.iter() {
             let b = gtk::ToggleButton::new();
             // Caja's classes: the theme pads them as buttons with text.
             b.style_context().add_class("text-button");
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-            let (icon, label) = if c.uri() == "computer:///" {
+            let (_, label) = if c.uri() == "computer:///" {
                 (Some("computer-symbolic"), tr("This PC"))
+            } else if crate::home::is_home_page(c) {
+                (Some("user-home"), tr("Home"))
             } else if c.uri() == "network:///" {
                 (Some("network-workgroup-symbolic"), tr("Network"))
             } else if c.equal(&home) {
@@ -2538,10 +2944,6 @@ impl AppWindow {
             } else {
                 (None, util::display_name(c))
             };
-            if let Some(i) = icon {
-                b.style_context().add_class("image-button");
-                bx.pack_start(&gtk::Image::from_icon_name(Some(i), gtk::IconSize::Menu), false, false, 0);
-            }
             let l = gtk::Label::new(Some(&label));
             l.set_ellipsize(pango::EllipsizeMode::Middle);
             l.set_max_width_chars(28);
@@ -2657,15 +3059,27 @@ impl AppWindow {
                     }
                 });
             }
-            // A chevron between the folders, as Explorer's address bar.
-            if !self.path_box.children().is_empty() {
-                let chevron = gtk::Image::from_icon_name(Some("go-next-symbolic"), gtk::IconSize::Menu);
-                chevron.style_context().add_class("voyager-chevron");
-                chevron.set_opacity(0.6);
-                self.path_box.pack_start(&chevron, false, false, 0);
-            }
             self.path_box.pack_start(&b, false, false, 0);
+            // After each folder a chevron listing its subfolders, as in
+            // Explorer's address bar.
+            self.path_box.pack_start(&self.chevron(Some(c.clone())), false, false, 0);
         }
+        // The recent locations, at the field's right end.
+        let recent = gtk::Button::new();
+        recent.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("pan-down-symbolic")), gtk::IconSize::Menu));
+        recent.set_relief(gtk::ReliefStyle::None);
+        recent.set_focus_on_click(false);
+        recent.set_tooltip_text(Some(&tr("Recent locations")));
+        recent.style_context().add_class("voyager-address-recent");
+        {
+            let w = Rc::downgrade(self);
+            recent.connect_clicked(move |b| {
+                if let Some(s) = w.upgrade() {
+                    s.popup_history(b.upcast_ref(), gdk::Gravity::SouthEast, gdk::Gravity::NorthEast, None);
+                }
+            });
+        }
+        self.path_box.pack_end(&recent, false, false, 0);
         self.path_box.show_all();
         if let Some(b) = active_btn {
             let sw = self.path_scroll.clone();
@@ -2687,6 +3101,75 @@ impl AppWindow {
                 }
             });
         }
+    }
+
+    /// A chevron of the address: lists `dir`'s subfolders (with None, the
+    /// top places) and goes to the one picked.
+    fn chevron(self: &Rc<Self>, dir: Option<gio::File>) -> gtk::Button {
+        let b = gtk::Button::new();
+        b.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("pan-end-symbolic")), gtk::IconSize::Menu));
+        b.set_relief(gtk::ReliefStyle::None);
+        b.set_focus_on_click(false);
+        b.style_context().add_class("voyager-chevron");
+        let w = Rc::downgrade(self);
+        b.connect_clicked(move |b| {
+            let Some(s) = w.upgrade() else { return };
+            let menu = gtk::Menu::new();
+            let entries: Vec<(String, gio::File)> = match &dir {
+                None => vec![
+                    (tr("Home"), util::home_file()),
+                    (tr("This PC"), gio::File::for_uri("computer:///")),
+                    (tr("Network"), gio::File::for_uri("network:///")),
+                    (tr("Trash"), gio::File::for_uri("trash:///")),
+                ],
+                Some(d) if d.uri() == "computer:///" => vec![(tr("Home"), util::home_file()), (tr("File System"), gio::File::for_path("/"))],
+                Some(d) => subfolders(d),
+            };
+            if entries.is_empty() {
+                let item = gtk::MenuItem::with_label(&tr("No subfolders"));
+                item.set_sensitive(false);
+                menu.append(&item);
+            }
+            for (name, f) in entries {
+                let item = gtk::MenuItem::with_label(&name);
+                let w = Rc::downgrade(&s);
+                item.connect_activate(move |_| {
+                    if let Some(s) = w.upgrade() {
+                        s.go(&f);
+                    }
+                });
+                menu.append(&item);
+            }
+            menu.show_all();
+            menu.set_attach_widget(Some(b));
+            menu.popup_at_widget(b, gdk::Gravity::SouthWest, gdk::Gravity::NorthWest, None);
+        });
+        b
+    }
+
+    /// The back history (recent locations) as a menu under `w`.
+    fn popup_history(&self, w: &gtk::Widget, wa: gdk::Gravity, ma: gdk::Gravity, ev: Option<&gdk::Event>) {
+        let Some(p) = self.current_pane() else { return };
+        let menu = gtk::Menu::new();
+        let back = p.history_back();
+        if back.is_empty() {
+            let item = gtk::MenuItem::with_label(&tr("No recent locations"));
+            item.set_sensitive(false);
+            menu.append(&item);
+        }
+        for (i, f) in back.iter().take(15).enumerate() {
+            let item = gtk::MenuItem::with_label(&f.title());
+            let pw = Rc::downgrade(&p);
+            item.connect_activate(move |_| {
+                if let Some(p) = pw.upgrade() {
+                    p.go_back_n(i + 1);
+                }
+            });
+            menu.append(&item);
+        }
+        menu.show_all();
+        menu.set_attach_widget(Some(w));
+        menu.popup_at_widget(w, wa, ma, ev);
     }
 
     fn search_open(&self) -> bool {
@@ -2755,7 +3238,6 @@ impl AppWindow {
 
     fn apply_path_mode(&self) {
         let text = config::with(|s| s.path_as_text);
-        self.loc_toggle.set_visible(!text);
         if self.search_open() {
             return;
         }
@@ -3724,6 +4206,78 @@ fn shortcut_target(uri: &str) -> Option<gio::File> {
     is_shortcut.then(|| gio::File::for_uri(&target))
 }
 
+/// The icon a location shows at the address's start (None: a plain folder).
+/// The locations the address field shows for `f`: from This PC (for local
+/// files) or the top of its file system down to `f` itself, as in Explorer.
+/// Unlike Nautilus, nothing below `f` is kept after going up to it.
+fn crumb_chain(f: &gio::File, home: &gio::File) -> Vec<gio::File> {
+    let mut chain = vec![];
+    let mut cur = Some(f.clone());
+    while let Some(c) = cur {
+        chain.push(c.clone());
+        if c.equal(home) {
+            break;
+        }
+        cur = c.parent();
+    }
+    if f.is_native() {
+        chain.push(gio::File::for_uri("computer:///"));
+    }
+    chain.reverse();
+    chain
+}
+
+fn crumb_icon(c: &gio::File, home: &gio::File) -> Option<&'static str> {
+    match c.uri().as_str() {
+        "computer:///" => Some("computer"),
+        // Explorer's Home is a house: Voyager's, as the navigation pane has
+        // it (the Win11 icon theme's user-home is a monitor at this size).
+        crate::home::HOME_PAGE_URI => Some(crate::icons::own_or("voyager-home-symbolic", "user-home")),
+        "network:///" => Some("network-workgroup"),
+        "trash:///" => Some("user-trash"),
+        _ if c.equal(home) => Some("user-home"),
+        _ if c.parent().is_none() => Some(if c.is_native() { "drive-harddisk" } else { "folder-remote" }),
+        _ => None,
+    }
+}
+
+/// `dir`'s visible subfolders by name, for an address chevron's menu.
+fn subfolders(dir: &gio::File) -> Vec<(String, gio::File)> {
+    let mut out = vec![];
+    let attrs = "standard::name,standard::display-name,standard::type,standard::is-hidden,standard::is-backup";
+    let Ok(en) = dir.enumerate_children(attrs, gio::FileQueryInfoFlags::NONE, gio::Cancellable::NONE) else { return out };
+    while let Ok(Some(info)) = en.next_file(gio::Cancellable::NONE) {
+        if info.file_type() != gio::FileType::Directory || info.is_hidden() || info.is_backup() {
+            continue;
+        }
+        out.push((info.display_name().to_string(), dir.child(info.name())));
+    }
+    out.sort_by_cached_key(|(n, _)| n.to_lowercase());
+    out
+}
+
+/// Explorer's four icon layouts and the icon size each stands for.
+const EXPLORER_ICONS: [(&str, i32); 4] = [("s", 24), ("m", 48), ("l", 96), ("xl", 256)];
+
+fn explorer_icon_size(layout: &str) -> Option<i32> {
+    EXPLORER_ICONS.iter().find(|(n, _)| *n == layout).map(|(_, s)| *s)
+}
+
+/// The icon layout nearest to an icon size.
+fn explorer_icons_for(size: i32) -> &'static str {
+    EXPLORER_ICONS.iter().min_by_key(|(_, s)| (s - size).abs()).map_or("m", |(n, _)| n)
+}
+
+/// The state of win.explorer-view for a pane in `mode`.
+fn explorer_view(mode: ViewMode) -> &'static str {
+    match mode {
+        ViewMode::Icon => explorer_icons_for(config::with(|s| s.icon_size)),
+        ViewMode::Compact => "list",
+        ViewMode::List => "details",
+        ViewMode::Columns => "columns",
+    }
+}
+
 fn location_text(f: &gio::File) -> String {
     match f.path() {
         Some(p) => p.to_string_lossy().to_string(),
@@ -3775,6 +4329,32 @@ fn parse_location(text: &str, base: Option<gio::File>) -> gio::File {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crumbs_end_at_the_current_location() {
+        let home = gio::File::for_path("/home/u");
+        let uris = |f: &gio::File| crumb_chain(f, &home).iter().map(|c| c.uri().to_string()).collect::<Vec<_>>();
+        let pictures = gio::File::for_path("/home/u/Pictures");
+        assert_eq!(uris(&pictures), ["computer:///", "file:///home/u", "file:///home/u/Pictures"]);
+        // Up from Pictures: Home is the last crumb, Pictures isn't kept.
+        assert_eq!(uris(&home), ["computer:///", "file:///home/u"]);
+        assert_eq!(uris(&gio::File::for_uri("computer:///")), ["computer:///"]);
+        assert_eq!(uris(&gio::File::for_path("/etc")), ["computer:///", "file:///", "file:///etc"]);
+    }
+
+    #[test]
+    fn explorer_icon_layouts_match_the_nearest_size() {
+        assert_eq!(explorer_icons_for(24), "s");
+        assert_eq!(explorer_icons_for(32), "s");
+        assert_eq!(explorer_icons_for(48), "m");
+        assert_eq!(explorer_icons_for(64), "m");
+        assert_eq!(explorer_icons_for(96), "l");
+        assert_eq!(explorer_icons_for(128), "l");
+        assert_eq!(explorer_icons_for(192), "xl");
+        assert_eq!(explorer_icons_for(256), "xl");
+        assert_eq!(explorer_icon_size("xl"), Some(256));
+        assert_eq!(explorer_icon_size("details"), None);
+    }
 
     #[test]
     fn extra_pane_opens_where_preferences_say() {

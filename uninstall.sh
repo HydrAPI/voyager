@@ -18,7 +18,8 @@ done
 for mo in "$PREFIX"/share/locale/*/LC_MESSAGES/voyager.mo; do
     [ -e "$mo" ] && rm -f "$mo"
 done
-rm -rf "$PREFIX/share/voyager/manual"
+rm -rf "$PREFIX/share/voyager/manual" "$PREFIX/share/voyager/icons"
+rm -f "$PREFIX"/share/icons/hicolor/scalable/actions/voyager-*-symbolic.svg "$PREFIX"/share/icons/hicolor/scalable/places/voyager-folder*.svg "$PREFIX"/share/icons/hicolor/scalable/devices/voyager-*.svg
 rmdir "$PREFIX/share/voyager" 2>/dev/null || true
 [ "$removed" = 1 ] || echo "Voyager isn't installed in $PREFIX."
 update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true

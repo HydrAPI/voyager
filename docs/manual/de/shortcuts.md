@@ -49,8 +49,8 @@ Dies sind Voyagers übliche Tastenkürzel. Sie können sie ändern und auch ande
 | Vor | <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Vor</kbd> |
 | Übergeordneten Ordner öffnen | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Rücktaste</kbd> |
 | Persönlicher Ordner | <kbd>Alt</kbd>+<kbd>Pos1</kbd> |
-| Ort eingeben | <kbd>Strg</kbd>+<kbd>L</kbd> |
-| Nach Dateien suchen | <kbd>Strg</kbd>+<kbd>F</kbd> |
+| Ort eingeben | <kbd>Strg</kbd>+<kbd>L</kbd>, <kbd>Alt</kbd>+<kbd>D</kbd> |
+| Nach Dateien suchen | <kbd>Strg</kbd>+<kbd>F</kbd>, <kbd>Strg</kbd>+<kbd>E</kbd> |
 | Neu laden | <kbd>F5</kbd>, <kbd>Strg</kbd>+<kbd>R</kbd> |
 | Abbrechen (Suche oder Ortsleiste schließen) | <kbd>Esc</kbd> |
 
@@ -95,12 +95,18 @@ Dies sind Voyagers übliche Tastenkürzel. Sie können sie ändern und auch ande
 | Listenansicht | <kbd>Strg</kbd>+<kbd>2</kbd> |
 | Kompakte Ansicht | <kbd>Strg</kbd>+<kbd>3</kbd> |
 | Spaltenansicht | <kbd>Strg</kbd>+<kbd>4</kbd> |
+| Extra große Symbole | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>1</kbd> |
+| Große Symbole | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>2</kbd> |
+| Mittelgroße Symbole | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>3</kbd> |
+| Kleine Symbole | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>4</kbd> |
+| Liste | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>5</kbd> |
+| Details | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>6</kbd> |
 | Verborgene Dateien anzeigen | <kbd>Strg</kbd>+<kbd>H</kbd> |
 | Seitenleiste | <kbd>F9</kbd> |
 | Zusätzliche Ansicht (geteilte Ansicht) | <kbd>F3</kbd> |
 | Ansichten tauschen (geteilte Ansicht) | <kbd>Strg</kbd>+<kbd>U</kbd> |
 | Die Ansicht unter dem Mauszeiger auswählen | <kbd>Umschalt</kbd>+<kbd>F3</kbd> |
-| Infobereich (für diesen Ordner) | <kbd>F11</kbd> |
+| Infobereich (für diesen Ordner) | <kbd>F11</kbd>, <kbd>Alt</kbd>+<kbd>P</kbd> |
 | Vergrößern | <kbd>Strg</kbd>+<kbd>+</kbd>, <kbd>Strg</kbd>+<kbd>=</kbd> |
 | Verkleinern | <kbd>Strg</kbd>+<kbd>-</kbd> |
 | Normale Größe | <kbd>Strg</kbd>+<kbd>0</kbd> |

@@ -4,6 +4,70 @@
 
 use super::*;
 
+/// The Win11 icon theme, suggested under Display → Icons when it isn't
+/// installed (see icons::installed_win11).
+const WIN11_ICONS_URL: &str = crate::icons::WIN11_REPO;
+
+thread_local! {
+    /// The side pane page's Layout choice, which the Windows 11 look
+    /// switch on the Display page sets too.
+    static NAV_LAYOUT: RefCell<glib::WeakRef<gtk::ComboBoxText>> = RefCell::default();
+}
+
+/// The settings that make Windows 11 Explorer's look (`on`) or the
+/// desktop's, for the Windows 11 look switch.
+struct ExplorerSettings {
+    look: &'static str,
+    icons: &'static str,
+    nav_layout: &'static str,
+    list_size_format: &'static str,
+    date_format: &'static str,
+    title_tabs: bool,
+}
+
+fn explorer_settings(on: bool) -> ExplorerSettings {
+    if on {
+        ExplorerSettings { look: "windows11", icons: "windows11", nav_layout: "explorer", list_size_format: "windows", date_format: "windows", title_tabs: true }
+    } else {
+        ExplorerSettings { look: "system", icons: "system", nav_layout: "sections", list_size_format: "standard", date_format: "locale", title_tabs: false }
+    }
+}
+
+/// Quits Voyager and starts it again, for the Windows 11 look switch. The
+/// new one starts once this one is gone: started before, it only opened a
+/// window in this one.
+fn restart_voyager(window: &gtk::ApplicationWindow) {
+    let Ok(exe) = std::env::current_exe() else { return };
+    let wait_then_start = "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; exec \"$1\"";
+    let argv: Vec<std::ffi::OsString> = vec!["sh".into(), "-c".into(), wait_then_start.into(), std::process::id().to_string().into(), exe.into_os_string()];
+    if let Err(e) = util::spawn_in_dir(&argv, None) {
+        eprintln!("voyager: couldn't restart: {e}");
+        return;
+    }
+    if let Some(app) = window.application() {
+        // As File → Quit: running file operations finish first.
+        app.activate_action("quit", None);
+    }
+}
+
+/// What the Windows 11 look switch says next to it, with `note` (what its
+/// last change did) on a line of its own.
+fn explorer_state_text(on: bool, note: Option<&str>) -> String {
+    let installed = !crate::icons::installed_win11().is_empty();
+    let text = match (on, installed) {
+        (true, true) => tr("Explorer's colors, layout and icons, with the Win11 icon theme."),
+        (true, false) if crate::icons::can_install_win11() => tr("Explorer's colors, layout and icons. Turn it off and on again to install the Win11 icon theme too."),
+        (true, false) => tr("Explorer's colors, layout and icons. Installing the Win11 icon theme needs git."),
+        (false, true) if crate::icons::win11_removal_pending() => tr("The desktop's theme and icons. The Win11 icon theme is removed when Voyager quits."),
+        (false, true) => tr("The desktop's theme and icons. The Win11 icon theme is still installed."),
+        (false, false) => tr("The desktop's theme and icons. Turning it on also installs the Win11 icon theme."),
+    };
+    match note {
+        Some(n) => format!("{text}\n{n}"),
+        None => text,
+    }
+}
+
 impl AppWindow {
     pub(super) fn preferences(self: &Rc<Self>) {
         thread_local! {
@@ -512,6 +576,46 @@ impl AppWindow {
                 }
             });
         }
+        f.head(&dp, &tr("Look"));
+        // Windows 11 Explorer's look as a whole: the settings below that
+        // make it (see explorer_settings) and the Win11 icon theme.
+        let explorer = gtk::Switch::new();
+        explorer.set_halign(gtk::Align::Start);
+        explorer.set_valign(gtk::Align::Center);
+        explorer.set_active(s.look != "system");
+        let explorer_spinner = gtk::Spinner::new();
+        explorer_spinner.set_no_show_all(true);
+        let explorer_state = gtk::Label::new(None);
+        explorer_state.set_xalign(0.0);
+        explorer_state.set_line_wrap(true);
+        explorer_state.style_context().add_class("dim-label");
+        let explorer_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        explorer_row.add(&explorer);
+        explorer_row.add(&explorer_spinner);
+        explorer_row.add(&explorer_state);
+        // After a change: most of the look applies when Voyager starts.
+        let explorer_restart = gtk::Button::with_mnemonic(&tr("_Restart Now"));
+        explorer_restart.set_valign(gtk::Align::Center);
+        explorer_restart.set_no_show_all(true);
+        {
+            let window = self.window.clone();
+            explorer_restart.connect_clicked(move |_| restart_voyager(&window));
+        }
+        explorer_row.add(&explorer_restart);
+        explorer_row.add(&gtk::LinkButton::with_label(WIN11_ICONS_URL, &tr("Win11 icon theme")));
+        f.option(&dp, &tr("Windows 11 look:"), explorer_row.upcast_ref());
+        explorer_state.set_text(&explorer_state_text(explorer.is_active(), None));
+        let look = gtk::ComboBoxText::new();
+        look.append(Some("windows11"), &tr("Windows 11"));
+        look.append(Some("system"), &tr("The desktop’s theme"));
+        look.set_active_id(Some(if s.look == "system" { "system" } else { "windows11" }));
+        look.connect_changed(|c| {
+            if let Some(id) = c.active_id() {
+                config::update(|s| s.look = id.to_string());
+                crate::theme::apply_look();
+            }
+        });
+        f.option(&dp, &tr("Look:"), look.upcast_ref());
         f.inline(&dp, &tr("Font:"), &[font.upcast_ref(), system_font.upcast_ref()]);
         f.head(&dp, &tr("Language"));
         // The system's, English, or a translation; each by its own name.
@@ -538,6 +642,26 @@ impl AppWindow {
         }
         f.option(&dp, &tr("Language:"), lang.upcast_ref());
         f.indent(&dp, restart.upcast_ref());
+        // Voyager's own Windows 11 icons or the desktop's icon theme.
+        let icons = gtk::ComboBoxText::new();
+        icons.append(Some("windows11"), &tr("Windows 11"));
+        icons.append(Some("system"), &tr("System icon theme"));
+        icons.set_active_id(Some(&s.icons));
+        let icons_restart = gtk::Label::new(Some(&tr("Applies the next time Voyager starts.")));
+        icons_restart.set_xalign(0.0);
+        icons_restart.style_context().add_class("dim-label");
+        icons_restart.set_no_show_all(true);
+        {
+            let icons_restart = icons_restart.clone();
+            icons.connect_changed(move |c| {
+                if let Some(id) = c.active_id() {
+                    config::update(|s| s.icons = id.to_string());
+                    icons_restart.show();
+                }
+            });
+        }
+        f.option(&dp, &tr("Icons:"), icons.upcast_ref());
+        f.indent(&dp, icons_restart.upcast_ref());
         f.head(&dp, &tr("Files"));
         let hid = f.check(&tr("Show _hidden and backup files"));
         hid.set_action_name(Some("win.show-hidden"));
@@ -563,10 +687,25 @@ impl AppWindow {
             },
         );
         f.indent(&dp, iec.upcast_ref());
+        // The list view's Size column: Windows Explorer's whole KB or as above.
+        let sizes = gtk::ComboBoxText::new();
+        let example = 1_263_616;
+        sizes.append(Some("windows"), &fill(&tr("{format}: {example}"), &[("format", &tr("Windows (KB)")), ("example", &util::kb_size(example, &tr(",")))]));
+        sizes.append(Some("standard"), &fill(&tr("{format}: {example}"), &[("format", &tr("Standard")), ("example", &util::format_size(example))]));
+        sizes.set_active_id(Some(&s.list_size_format));
+        sizes.connect_changed(|c| {
+            if let Some(id) = c.active_id() {
+                config::update(|s| s.list_size_format = id.to_string());
+                util::set_list_size_format(&id);
+                // Sizes are formatted when rows are made.
+                for_all_panes(|p| p.reload());
+            }
+        });
+        f.option(&dp, &tr("Sizes in the list view:"), sizes.upcast_ref());
         // Each choice shows how a date looks with it, as in Caja.
         let dates = gtk::ComboBoxText::new();
         let now = glib::DateTime::now_local().map(|d| d.to_unix()).unwrap_or(0);
-        for (id, name) in [("informal", tr("Informal")), ("locale", tr("Your language’s")), ("iso", tr("ISO"))] {
+        for (id, name) in [("windows", tr("Short (Windows)")), ("informal", tr("Informal")), ("locale", tr("Your language’s")), ("iso", tr("ISO"))] {
             util::set_date_format(id);
             // TRANSLATORS: a date format's name and how a date looks with it.
             dates.append(Some(id), &fill(&tr("{format}: {example}"), &[("format", &name), ("example", &util::format_time(now))]));
@@ -647,6 +786,14 @@ impl AppWindow {
             |_| all_windows().iter().for_each(|w| w.update_tabs_visibility()),
         );
         f.indent(&dp, tabs.upcast_ref());
+        let title_tabs = setting_check(
+            &tr("Tabs in the title bar"),
+            Some(&tr("Show the tabs in the window's title bar, as Windows Explorer does. Turn it off to keep the window manager's title bar (with a tiling window manager, say). Applies to windows opened from now on")),
+            s.title_tabs,
+            |s, v| s.title_tabs = v,
+            |_| {},
+        );
+        f.indent(&dp, title_tabs.upcast_ref());
         let text = setting_check(
             &tr("Show te_xt on toolbar buttons"),
             Some(&tr("The Back and Forward buttons show their name next to the icon")),
@@ -682,6 +829,57 @@ impl AppWindow {
         });
         let info_b = bar_button(&tr("_Info panel"), &tr("Show or hide the info panel in the folder you're in (F11)"), s.show_info_button, |s, v| s.show_info_button = v, |w| w.info_btn.clone().upcast());
         f.inline(&dp, &tr("Buttons:"), &[zoom_b.upcast_ref(), view_b.upcast_ref(), split_b.upcast_ref(), swap_b.upcast_ref(), info_b.upcast_ref()]);
+        // The Windows 11 look switch: each setting through its own widget
+        // (whose handler saves and applies it), then the Win11 icon theme
+        // installed or removed.
+        explorer.connect_state_set(move |sw, on| {
+            let e = explorer_settings(on);
+            look.set_active_id(Some(e.look));
+            icons.set_active_id(Some(e.icons));
+            sizes.set_active_id(Some(e.list_size_format));
+            dates.set_active_id(Some(e.date_format));
+            title_tabs.set_active(e.title_tabs);
+            match NAV_LAYOUT.with(|n| n.borrow().upgrade()) {
+                Some(layout) => {
+                    layout.set_active_id(Some(e.nav_layout));
+                }
+                None => {
+                    config::update(|s| s.nav_layout = e.nav_layout.to_string());
+                    crate::sidebar::refresh_all();
+                }
+            }
+            icons_restart.hide();
+            let restart = tr("Applies fully the next time Voyager starts.");
+            let (state, spinner, restart_btn) = (explorer_state.clone(), explorer_spinner.clone(), explorer_restart.clone());
+            if on && crate::icons::installed_win11().is_empty() && crate::icons::can_install_win11() {
+                sw.set_sensitive(false);
+                restart_btn.hide();
+                spinner.show();
+                spinner.start();
+                state.set_text(&tr("Downloading and installing the Win11 icon theme…"));
+                let sw = sw.clone();
+                crate::icons::install_win11(move |r| {
+                    spinner.stop();
+                    spinner.hide();
+                    sw.set_sensitive(true);
+                    restart_btn.show();
+                    let note = match r {
+                        Ok(()) => restart,
+                        Err(e) => fill(&tr("Couldn't install the Win11 icon theme: {error}"), &[("error", &e)]),
+                    };
+                    state.set_text(&explorer_state_text(sw.is_active(), Some(&note)));
+                });
+            } else {
+                if on {
+                    crate::icons::keep_win11();
+                } else if !crate::icons::installed_win11().is_empty() {
+                    crate::icons::remove_win11();
+                }
+                state.set_text(&explorer_state_text(on, Some(&restart)));
+                restart_btn.show();
+            }
+            glib::Propagation::Proceed
+        });
         dp
     }
 
@@ -842,6 +1040,18 @@ impl AppWindow {
             glib::Propagation::Proceed
         });
         f.head(&sp, &tr("Appearance"));
+        let layout = gtk::ComboBoxText::new();
+        layout.append(Some("explorer"), &tr("Explorer (pinned folders, This PC, Network)"));
+        layout.append(Some("sections"), &tr("Sections with headings"));
+        layout.set_active_id(Some(&s.nav_layout));
+        NAV_LAYOUT.with(|n| n.borrow().set(Some(&layout)));
+        layout.connect_changed(|c| {
+            if let Some(id) = c.active_id() {
+                config::update(|s| s.nav_layout = id.to_string());
+                crate::sidebar::refresh_all();
+            }
+        });
+        f.option(&sp, &tr("Layout:"), layout.upcast_ref());
         let custom = f.check(&tr("Custom _row height:"));
         let height = gtk::SpinButton::with_range(16.0, 80.0, 1.0);
         height.set_value(if s.sidebar_row_height > 0 { s.sidebar_row_height } else { 36 } as f64);
