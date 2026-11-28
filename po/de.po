@@ -4684,9 +4684,6 @@ msgstr "Aussehen"
 msgid "Look:"
 msgstr "Aussehen:"
 
-msgid "Windows 11"
-msgstr "Windows 11"
-
 msgid "The desktop’s theme"
 msgstr "Thema der Arbeitsumgebung"
 
