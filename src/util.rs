@@ -402,6 +402,15 @@ pub fn format_time(t: i64) -> String {
     FORMATS.with(|f| dt.format(&f[i]).map(|s| s.trim().to_string()).unwrap_or_default())
 }
 
+/// `t` as Windows Explorer shows dates (the "windows" date format),
+/// whatever the setting is: for Explorer's own pages.
+pub fn format_time_windows(t: i64) -> String {
+    if t <= 0 {
+        return String::new();
+    }
+    local_time(t).map(|dt| short_time(&dt)).unwrap_or_default()
+}
+
 /// A time as Windows Explorer's Details view shows it: the language's
 /// numeric short date and hours and minutes ("7/5/2026 08:12").
 fn short_time(dt: &glib::DateTime) -> String {

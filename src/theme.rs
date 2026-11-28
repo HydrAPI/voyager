@@ -508,6 +508,17 @@ menu.voyager-ctx menuitem.voyager-ctx-button image { min-width: 32px; }
 menu.voyager-ctx menuitem arrow { min-width: 16px; min-height: 16px; margin-right: 4px; }
 menu.voyager-ctx separator { margin: 4px -4px; min-height: 1px; background-color: @w_border; }
 /* ---- end of the context menu */
+
+/* ---- home page (src/home.rs) */
+scrolledwindow.voyager-home, scrolledwindow.voyager-home viewport, flowbox.voyager-home-tiles, treeview.voyager-home-recent { background-color: @w_content; color: @w_text; }
+button.voyager-home-heading { padding: 2px 4px; min-height: 0; background-color: transparent; border-color: transparent; }
+button.voyager-home-heading:hover { background-color: @w_hover; }
+label.voyager-home-title { font-size: 9pt; font-weight: 600; color: @w_text; }
+flowbox.voyager-home-tiles flowboxchild { border-radius: 4px; padding: 0 8px; border: 1px solid transparent; }
+flowbox.voyager-home-tiles flowboxchild:hover { background-color: @w_item_hover; }
+flowbox.voyager-home-tiles flowboxchild:selected, flowbox.voyager-home-tiles flowboxchild:selected:focus { background-color: @w_item_selected; color: @w_text; }
+/* #5d5d5d in the light palette, its match in the dark one. */
+.voyager-home-sub { color: mix(@w_text, @w_content, 0.293); }
 "#;
 
 /// Over the application level, so it beats Voyager's own per-widget CSS

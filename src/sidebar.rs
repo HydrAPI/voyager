@@ -514,27 +514,7 @@ impl Sidebar {
         let expanded = |id: &str| cfg.nav_expanded.iter().any(|x| x == id);
         let mut rows: Vec<Row> = self.items("home").into_iter().filter(shown).map(Row::Item).collect();
         rows.push(Row::Divider("bookmarks"));
-        let folders = pinned_folder_items();
-        let mut seen: Vec<gio::File> = folders
-            .iter()
-            .filter_map(|i| match &i.target {
-                Target::Location(f) => Some(f.clone()),
-                _ => None,
-            })
-            .collect();
-        seen.push(gio::File::for_path(glib::home_dir()));
-        for mut i in folders.into_iter().filter(shown) {
-            i.pinned = true;
-            rows.push(Row::Item(i));
-        }
-        // A bookmark of a folder that's pinned already is left out.
-        for mut b in bookmark_items() {
-            if matches!(&b.target, Target::Location(f) if seen.iter().any(|s| s.equal(f))) {
-                continue;
-            }
-            b.pinned = true;
-            rows.push(Row::Item(b));
-        }
+        rows.extend(quick_access_items(cfg).into_iter().map(Row::Item));
         rows.push(Row::Divider("bookmarks"));
         let mut pc = place(gio::File::for_uri("computer:///"), &tr("This PC"), "computer-symbolic");
         pc.section = "pc";
@@ -1491,7 +1471,14 @@ fn place(f: gio::File, label: &str, icon: &str) -> Item {
 
 /// The Home entry, shown above the sections as Explorer's Home is.
 fn home_item() -> Item {
-    Item { section: "home", ..place(gio::File::for_path(glib::home_dir()), &tr("Home"), "user-home-symbolic") }
+    let home = gio::File::for_path(glib::home_dir());
+    if crate::home::enabled() {
+        // Windows 11's look: Explorer's Home page, not the home folder (it
+        // stays hidden or shown by the home folder's key).
+        let key = Some(home.uri().to_string());
+        return Item { section: "home", key, ..place(gio::File::for_uri(crate::home::HOME_PAGE_URI), &tr("Home"), "user-home-symbolic") };
+    }
+    Item { section: "home", ..place(home, &tr("Home"), "user-home-symbolic") }
 }
 
 /// Explorer's Network.
@@ -1515,6 +1502,55 @@ fn explorer_folders() -> Vec<Item> {
     let mut out: Vec<Item> = usual_computer_items().into_iter().filter(|i| !i.trash && i.key.as_deref() != Some("file:///")).collect();
     out.sort_by_key(|i| i.key.as_ref().and_then(|k| rank.iter().position(|r| r == k)).unwrap_or(rank.len()));
     out
+}
+
+/// The explorer layout's pinned folders: the user's folders (in the
+/// order the user set, without the hidden ones), then the bookmarks.
+fn quick_access_items(cfg: &config::Settings) -> Vec<Item> {
+    let shown = |i: &Item| i.key.as_ref().is_none_or(|k| !cfg.hidden_places.contains(k));
+    let folders = pinned_folder_items();
+    let mut seen: Vec<gio::File> = folders
+        .iter()
+        .filter_map(|i| match &i.target {
+            Target::Location(f) => Some(f.clone()),
+            _ => None,
+        })
+        .collect();
+    seen.push(gio::File::for_path(glib::home_dir()));
+    let mut out = vec![];
+    for mut i in folders.into_iter().filter(shown) {
+        i.pinned = true;
+        out.push(i);
+    }
+    // A bookmark of a folder that's pinned already is left out.
+    for mut b in bookmark_items() {
+        if matches!(&b.target, Target::Location(f) if seen.iter().any(|s| s.equal(f))) {
+            continue;
+        }
+        b.pinned = true;
+        out.push(b);
+    }
+    out
+}
+
+/// A pinned folder of Quick access, for the Home page.
+pub struct QuickItem {
+    pub file: gio::File,
+    pub label: String,
+    /// The bookmark's URI, for bookmarks (they can be unpinned).
+    pub bookmark: Option<String>,
+}
+
+/// The pinned folders the navigation pane shows under Home.
+pub fn quick_access() -> Vec<QuickItem> {
+    let cfg = config::with(|c| c.clone());
+    quick_access_items(&cfg)
+        .into_iter()
+        .filter_map(|i| match i.target {
+            Target::Location(file) => Some(QuickItem { file, label: i.label, bookmark: i.bookmark }),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The explorer layout's pinned user folders, in the order the user set.

@@ -459,6 +459,8 @@ pub struct Pane {
     stack: gtk::Stack,
     /// Explorer's "This PC" page, shown in place of the views for computer:///.
     this_pc: Rc<crate::thispc::ThisPc>,
+    /// Windows 11 Explorer's Home page, shown for crate::home::HOME_PAGE_URI.
+    home_page: Rc<crate::home::HomePage>,
     icon_view: gtk::IconView,
     icon_pix: gtk::CellRendererPixbuf,
     icon_text: gtk::CellRendererText,
@@ -818,6 +820,8 @@ impl Pane {
         stack.add_named(&strip_sw, "list");
         let this_pc = crate::thispc::ThisPc::new();
         stack.add_named(&this_pc.widget, "thispc");
+        let home_page = crate::home::HomePage::new();
+        stack.add_named(&home_page.widget, "home");
         stack.set_vexpand(true);
 
         let info_bar = gtk::InfoBar::new();
@@ -902,6 +906,7 @@ impl Pane {
             meta_pending: RefCell::new(vec![]),
             bg_css,
             this_pc,
+            home_page,
             sort_cols,
             fit_cols,
             info_bar,
@@ -1042,7 +1047,41 @@ impl Pane {
                 }
             });
         }
+        {
+            let w = Rc::downgrade(&pane);
+            pane.home_page.set_handler(move |r| {
+                let Some(p) = w.upgrade() else { return };
+                match r {
+                    crate::home::Request::Open(f) => p.navigate(&f),
+                    crate::home::Request::OpenTab(f) => p.emit(Event::OpenNewTab(f)),
+                    crate::home::Request::Launch(row) => p.emit(Event::OpenFile(row)),
+                    crate::home::Request::Reveal(f) => {
+                        let Some(parent) = f.parent() else { return };
+                        p.navigate(&parent);
+                        *p.pending_select.borrow_mut() = vec![f.uri().to_string()];
+                    }
+                }
+            });
+        }
         pane
+    }
+
+    /// Whether Explorer's Home page is what's shown.
+    fn on_home_page(&self) -> bool {
+        self.search.borrow().is_none() && crate::home::is_home_page(&self.current())
+    }
+
+    fn load_home_page(self: &Rc<Self>) {
+        self.query_editor.widget.hide();
+        self.clear_rows();
+        self.loading.set(false);
+        self.tab_label.set_text(&self.title());
+        self.tab_label.set_tooltip_text(Some(&tr("Home")));
+        self.stack.set_visible_child_name("home");
+        self.home_page.refresh();
+        self.emit(Event::Location);
+        self.emit(Event::Loading(false));
+        self.emit(Event::Selection);
     }
 
     /// Whether Explorer's "This PC" page is what's shown.
@@ -1267,6 +1306,9 @@ impl Pane {
         if f.uri() == "computer:///" {
             return tr("This PC");
         }
+        if crate::home::is_home_page(&f) {
+            return tr("Home");
+        }
         if f.uri() == "network:///" {
             return tr("Network");
         }
@@ -1387,7 +1429,7 @@ impl Pane {
         self.end_typeahead();
         self.close_rename_editor(false);
         let query = self.search.borrow().clone();
-        if query.is_some() || self.current().uri() != "computer:///" {
+        if query.is_some() || (self.current().uri() != "computer:///" && !crate::home::is_home_page(&self.current())) {
             self.show_view_stack();
         }
         if let Some(q) = query {
@@ -1396,6 +1438,10 @@ impl Pane {
         }
         if self.on_this_pc() {
             self.load_this_pc();
+            return;
+        }
+        if self.on_home_page() {
+            self.load_home_page();
             return;
         }
         self.query_editor.widget.hide();
@@ -3298,7 +3344,7 @@ impl Pane {
         self.close_rename_editor(false);
         let sel = self.selected_uris();
         self.mode.set(mode);
-        if !self.on_this_pc() {
+        if !self.on_this_pc() && !self.on_home_page() {
             self.show_view_stack();
         }
         self.attach_model();
@@ -4296,6 +4342,10 @@ impl Pane {
     pub fn status_text(&self) -> String {
         if self.on_this_pc() {
             let n = self.this_pc.count();
+            return fill(&trn("{n} item", "{n} items", n as u64), &[("n", &n)]);
+        }
+        if self.on_home_page() {
+            let n = self.home_page.count();
             return fill(&trn("{n} item", "{n} items", n as u64), &[("n", &n)]);
         }
         let sel = self.selected();

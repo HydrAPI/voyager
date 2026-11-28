@@ -30,6 +30,7 @@ mod scroll;
 mod search;
 mod sidebar;
 mod theme;
+mod home;
 mod thispc;
 #[cfg(test)]
 mod testutil;

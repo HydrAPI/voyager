@@ -4760,3 +4760,20 @@ msgstr "Rückgängig machen"
 
 msgid "Could not change Quick access"
 msgstr "Der Schnellzugriff konnte nicht geändert werden"
+msgid "Recent"
+msgstr "Zuletzt verwendet"
+
+msgid "Stored locally"
+msgstr "Lokal gespeichert"
+
+msgid "Date accessed"
+msgstr "Zugriffsdatum"
+
+msgid "File location"
+msgstr "Dateispeicherort"
+
+msgid "Open file _location"
+msgstr "_Dateispeicherort öffnen"
+
+msgid "Remove from _list"
+msgstr "Aus _Liste entfernen"
