@@ -480,19 +480,6 @@ impl AppWindow {
         // The search box in the address row replaces it; Ctrl+F still opens the bar.
         search_btn.set_no_show_all(true);
         search_btn.set_visible(false);
-        let new_btn = tbtn("folder-new-symbolic", &tr("Create a new folder"), "win.new-folder", Some(&tr("New")), true);
-        toolbar.pack_start(&new_btn, false, false, 0);
-        toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
-        for (icon, tip, action) in [
-            ("edit-cut-symbolic", tr("Cut"), "win.cut"),
-            ("edit-copy-symbolic", tr("Copy"), "win.copy"),
-            ("edit-paste-symbolic", tr("Paste"), "win.paste"),
-            ("document-edit-symbolic", tr("Rename"), "win.rename"),
-            ("user-trash-symbolic", tr("Delete"), "win.trash"),
-        ] {
-            toolbar.pack_start(&tbtn(icon, &tip, action, None, false), false, false, 0);
-        }
-        toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
         let menu_button = |icon: &str, label: &str, menu: &gio::Menu| {
             let mb = gtk::MenuButton::new();
             let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -505,6 +492,27 @@ impl AppWindow {
             mb.set_menu_model(Some(menu));
             mb
         };
+        // Explorer's New menu: Folder, then the document types (templates).
+        let templates_menu = gio::Menu::new();
+        let new_menu = gio::Menu::new();
+        let new_folder = gio::Menu::new();
+        new_folder.append(Some(&tr("_Folder")), Some("win.new-folder"));
+        new_menu.append_section(None, &new_folder);
+        new_menu.append_section(None, &templates_menu);
+        let new_btn = menu_button("folder-new-symbolic", &tr("New"), &new_menu);
+        new_btn.set_tooltip_text(Some(&tr("Create a new folder or document")));
+        toolbar.pack_start(&new_btn, false, false, 0);
+        toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
+        for (icon, tip, action) in [
+            ("edit-cut-symbolic", tr("Cut"), "win.cut"),
+            ("edit-copy-symbolic", tr("Copy"), "win.copy"),
+            ("edit-paste-symbolic", tr("Paste"), "win.paste"),
+            ("document-edit-symbolic", tr("Rename"), "win.rename"),
+            ("user-trash-symbolic", tr("Delete"), "win.trash"),
+        ] {
+            toolbar.pack_start(&tbtn(icon, &tip, action, None, false), false, false, 0);
+        }
+        toolbar.pack_start(&gtk::Separator::new(gtk::Orientation::Vertical), false, false, 6);
         let sort_menu = gio::Menu::new();
         sort_menu.append_section(None, &menus::sort_section(false));
         sort_menu.append_section(None, &menus::sort_section(true));
@@ -530,6 +538,28 @@ impl AppWindow {
         }
         view_menu.append_section(None, &show);
         toolbar.pack_start(&menu_button("view-grid-symbolic", &tr("View"), &view_menu), false, false, 0);
+        // Explorer's "See more" (…) menu.
+        let more_menu = gio::Menu::new();
+        let more_undo = gio::Menu::new();
+        more_undo.append(Some(&tr("_Undo")), Some("win.undo"));
+        more_menu.append_section(None, &more_undo);
+        let more_sel = gio::Menu::new();
+        for (label, action) in [(n_("Select _All"), "win.select-all"), (n_("Select _None"), "win.select-none"), (n_("_Invert Selection"), "win.invert-selection")] {
+            more_sel.append(Some(&tr(label)), Some(action));
+        }
+        more_menu.append_section(None, &more_sel);
+        let more_props = gio::Menu::new();
+        more_props.append(Some(&tr("_Properties")), Some("win.properties"));
+        more_props.append(Some(&tr("_Options")), Some("win.preferences"));
+        more_menu.append_section(None, &more_props);
+        let more_btn = gtk::MenuButton::new();
+        let more_icon = gio::ThemedIcon::from_names(&["view-more-horizontal-symbolic", "view-more-symbolic"]);
+        more_btn.add(&gtk::Image::from_gicon(&more_icon, gtk::IconSize::Button));
+        more_btn.set_relief(gtk::ReliefStyle::None);
+        more_btn.set_focus_on_click(false);
+        more_btn.set_tooltip_text(Some(&tr("See more")));
+        more_btn.set_menu_model(Some(&more_menu));
+        toolbar.pack_start(&more_btn, false, false, 0);
         toolbar.pack_end(&search_btn, false, false, 0);
         let spinner = gtk::Spinner::new();
         toolbar.pack_end(&spinner, false, false, 6);
@@ -790,7 +820,6 @@ impl AppWindow {
 
         let menubar_model = gio::Menu::new();
         let bookmarks_menu = gio::Menu::new();
-        let templates_menu = gio::Menu::new();
 
         let this = Rc::new(AppWindow {
             window: window.clone(),
@@ -1087,6 +1116,11 @@ impl AppWindow {
         self.add("select-all", |w| {
             if let Some(p) = w.current_pane() {
                 p.select_all();
+            }
+        });
+        self.add("select-none", |w| {
+            if let Some(p) = w.current_pane() {
+                p.select_none();
             }
         });
         self.add("invert-selection", |w| {

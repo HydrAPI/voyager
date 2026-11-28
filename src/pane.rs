@@ -2508,6 +2508,11 @@ impl Pane {
         }
     }
 
+    pub fn select_none(&self) {
+        self.icon_view.unselect_all();
+        self.tree_view.selection().unselect_all();
+    }
+
     pub fn invert_selection(&self) {
         let selected: std::collections::HashSet<Vec<i32>> =
             self.selected_paths().iter().map(|p| p.indices()).collect();

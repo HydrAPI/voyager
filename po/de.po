@@ -4609,3 +4609,18 @@ msgstr "Große Symbole"
 
 msgid "1 item selected  {size}"
 msgstr "1 Element ausgewählt  {size}"
+
+msgid "_Folder"
+msgstr "_Ordner"
+
+msgid "Create a new folder or document"
+msgstr "Neuen Ordner oder neues Dokument erstellen"
+
+msgid "Select _None"
+msgstr "_Nichts auswählen"
+
+msgid "_Options"
+msgstr "_Optionen"
+
+msgid "See more"
+msgstr "Mehr anzeigen"
