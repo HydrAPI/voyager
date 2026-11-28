@@ -223,6 +223,13 @@ settings! {
     icon_captions: Vec<String> = crate::details::DEFAULT_CAPTIONS.iter().map(|t| t.to_string()).collect(),
     /// Side pane sections showing only their heading.
     sidebar_collapsed: Vec<String> = vec![],
+    /// How the side pane is laid out: "explorer" (Home, the pinned folders,
+    /// This PC and Network, as Windows 11 Explorer has it) or "sections"
+    /// (Quick access, This PC and Drives and Network under headings).
+    nav_layout: String = "explorer".into(),
+    /// The explorer layout's expanded entries ("computer", "network"):
+    /// both start collapsed.
+    nav_expanded: Vec<String> = vec![],
     /// Mount removable media when inserted (see sidebar::init_automount);
     /// only used without a desktop, whose own setting this is otherwise.
     automount: bool = true,
@@ -518,6 +525,10 @@ fn checked(mut s: Settings) -> Settings {
         .collect();
     s.sidebar_sections = ordered(&s.sidebar_sections, &SIDEBAR_SECTIONS);
     s.sidebar_collapsed.retain(|x| SIDEBAR_SECTIONS.contains(&x.as_str()));
+    if !["explorer", "sections"].contains(&s.nav_layout.as_str()) {
+        s.nav_layout = "explorer".into();
+    }
+    s.nav_expanded.retain(|x| ["computer", "network"].contains(&x.as_str()));
     // The bar: known ids once each; missing ones (items added since it was
     // saved) go after the one they follow by default, or first.
     let mut order: Vec<String> = vec![];
@@ -702,6 +713,8 @@ mod tests {
                 ("list_levels", _) => list(&def.list_levels[1..]),
                 ("compact_levels", _) => list(&def.compact_levels[1..]),
                 ("sidebar_collapsed", _) => "devices;".into(),
+                ("nav_layout", _) => "sections".into(),
+                ("nav_expanded", _) => "network;".into(),
                 ("hidden_props_tabs", _) => "notes;".into(),
                 ("show_thumbnails" | "text_in_icons" | "count_items", _) => "never".into(),
                 ("own_colors", _) => "#123456;".into(),

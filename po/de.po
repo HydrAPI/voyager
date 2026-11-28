@@ -4677,3 +4677,21 @@ msgstr "Windows 11"
 
 msgid "The desktop’s theme"
 msgstr "Thema der Arbeitsumgebung"
+
+msgid "Collapse"
+msgstr "Reduzieren"
+
+msgid "Expand"
+msgstr "Erweitern"
+
+msgid "Unpin from _Quick access"
+msgstr "Von _Schnellzugriff lösen"
+
+msgid "Explorer (pinned folders, This PC, Network)"
+msgstr "Explorer (angeheftete Ordner, Dieser PC, Netzwerk)"
+
+msgid "Sections with headings"
+msgstr "Abschnitte mit Überschriften"
+
+msgid "Layout:"
+msgstr "Aufbau:"

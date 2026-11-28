@@ -67,6 +67,7 @@ list.voyager-sidebar row.sidebar-row:selected label, list.voyager-sidebar row.si
 list.voyager-sidebar row { padding: 0; }
 list.voyager-sidebar row:not(.sidebar-row) { margin: 0 6px; }
 list.voyager-sidebar label.sidebar-heading { font-weight: normal; }
+list.voyager-sidebar row.sidebar-divider separator { background-color: @borders; min-height: 1px; margin-left: 8px; margin-right: 8px; }
 
 /* ---- file views */
 iconview.view:selected, iconview.view:selected:focus, iconview.view.cell:selected, iconview.view.cell:selected:focus {

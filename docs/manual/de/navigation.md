@@ -33,17 +33,20 @@ Außer Zurück, Vor und Übergeordneten Ordner öffnen führt das Menü Gehe zu 
 
 Lesezeichen sind Ordner, die Sie oft besuchen; sie stehen in der Seitenleiste und im Menü Lesezeichen.
 
-- **Lesezeichen → Lesezeichen hinzufügen** (<kbd>Strg</kbd>+<kbd>D</kbd>) setzt ein Lesezeichen für den Ordner, in dem Sie sind. Ordner, die Sie auf die Überschrift Lesezeichen in der Seitenleiste oder auf ein Lesezeichen ziehen, werden ebenfalls zu Lesezeichen (mit <kbd>Umschalt</kbd>, auf ein Lesezeichen abgelegt, kommen sie stattdessen in dessen Ordner).
+- **Lesezeichen → Lesezeichen hinzufügen** (<kbd>Strg</kbd>+<kbd>D</kbd>) setzt ein Lesezeichen für den Ordner, in dem Sie sind. Ordner, die Sie auf eine dünne Linie in der Seitenleiste (beim Aufbau mit Abschnitten auf die Überschrift Lesezeichen) oder auf ein Lesezeichen ziehen, werden ebenfalls zu Lesezeichen (mit <kbd>Umschalt</kbd>, auf ein Lesezeichen abgelegt, kommen sie stattdessen in dessen Ordner).
 - **Lesezeichen → Lesezeichen bearbeiten …** (<kbd>Strg</kbd>+<kbd>B</kbd>) listet sie auf: Ziehen Sie sie in eine andere Reihenfolge, doppelklicken Sie auf einen Namen, um ihn zu ändern, fügen Sie welche hinzu oder entfernen Sie sie.
 
 Voyagers Lesezeichen sind die, die auch Caja, andere GTK-Dateiverwaltungen und der GTK-Dateiauswahldialog (die Öffnen- und Speichern-Dialoge der meisten Programme) verwenden: Ein Lesezeichen, das in einem hinzugefügt wird, erscheint in allen.
 
 ## Die Seitenleiste
 
-Die Seitenleiste (<kbd>F9</kbd> blendet sie ein oder aus) beginnt wie im Windows Explorer mit Ihrem **Persönlichen Ordner**. Darunter hat sie drei Abschnitte, anfangs in der Reihenfolge, die der Windows Explorer hat:
+Die Seitenleiste (<kbd>F9</kbd> blendet sie ein oder aus) ist wie im Windows 11 Explorer aufgebaut:
 
-- **Lesezeichen:** Ihre Lesezeichen.
-- **Rechner:** der Schreibtisch, Ihre anderen Ordner, das Dateisystem, der Papierkorb und Ähnliches.
-- **Geräte:** Laufwerke, Speicherkarten, Discs, Telefone und Server: siehe [Laufwerke und Netzwerkorte](drives-and-network.md).
+- **Persönlicher Ordner:** Ihr Home-Ordner.
+- **Angeheftete Ordner:** Schreibtisch, Downloads, Dokumente, Bilder, Musik und Videos, danach Ihre Lesezeichen, jeweils mit einem Pin-Symbol rechts. Ein Rechtsklick auf ein Lesezeichen und **Von Schnellzugriff lösen** entfernt das Lesezeichen; Ihre eigenen Ordner bleiben.
+- **Dieser PC:** Ein Klick öffnet Dieser PC. Der Pfeil davor blendet seine Einträge ein oder aus: Laufwerke, Speicherkarten, Discs und Telefone (siehe [Laufwerke und Netzwerkorte](drives-and-network.md)), das Dateisystem und den Papierkorb. Mit der Tastatur geht das mit Rechts und Links.
+- **Netzwerk:** Ein Klick öffnet das Netzwerk; sein Pfeil blendet die Server ein oder aus, die Sie hinzugefügt haben.
 
-Ziehen Sie die Überschrift eines Abschnitts nach oben oder unten, um die Abschnitte anders anzuordnen. Der Persönliche Ordner bleibt oben. Ob er angezeigt wird, welche Einträge der Abschnitt Rechner zeigt und wie hoch die Zeilen sind, stellen Sie unter **Einstellungen → Seitenleiste** ein. Dateien, die auf einem Eintrag abgelegt werden, kommen dorthin.
+Dünne Linien trennen den Persönlichen Ordner, die angehefteten Ordner und Dieser PC. Dateien, die auf einem Eintrag abgelegt werden, kommen dorthin. Ob der Persönliche Ordner angezeigt wird, welche Ihrer Ordner angeheftet sind und in welcher Reihenfolge (auch in der Seitenleiste per Ziehen) und wie hoch die Zeilen sind, stellen Sie unter **Einstellungen → Seitenleiste** ein.
+
+**Einstellungen → Seitenleiste → Aufbau** schaltet auf **Abschnitte mit Überschriften** um: der Persönliche Ordner, dann die Abschnitte Lesezeichen, Rechner (Ihre Ordner, das Dateisystem und der Papierkorb) und Geräte (Laufwerke und Server), die sich mit einem Klick auf ihre Überschrift ein- und ausklappen. Ziehen Sie die Überschrift eines Abschnitts nach oben oder unten, um die Abschnitte anders anzuordnen.

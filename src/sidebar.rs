@@ -1,6 +1,9 @@
-//! The side pane: Home on top, as in Windows Explorer, then Computer,
-//! Devices and Bookmarks sections with headings, like Caja's. A section can be put somewhere else by dragging its heading
-//! onto another one; bookmarks are reordered the same way.
+//! The side pane. By default laid out as Windows 11 Explorer's: Home, the
+//! pinned folders (the user's folders, then the bookmarks), then This PC
+//! and Network, which fold like a tree. The other layout has Home on top,
+//! then Computer, Devices and Bookmarks sections with headings, like Caja's.
+//! A section can be put somewhere else by dragging its heading onto another
+//! one; bookmarks are reordered the same way.
 //!
 //! Devices (drives, partitions, phones over MTP, network mounts) are mounted
 //! by clicking them, and unmounted / ejected / safely removed with the button
@@ -205,11 +208,39 @@ struct Item {
     drive: Option<gio::Drive>,
     bookmark: Option<String>,
     trash: bool,
+    /// Explorer layout: a pin at the right (Quick access).
+    pinned: bool,
+    /// Explorer layout: what the chevron in front of it folds ("computer",
+    /// "network"), and whether it's open.
+    expander: Option<&'static str>,
+    expanded: bool,
+    /// Explorer layout: indented under This PC or Network.
+    depth: u8,
 }
 
 enum Row {
     Header(&'static str),
     Item(Item),
+    /// Explorer layout: a thin line between the groups. Folders dropped on
+    /// it become bookmarks, as on the Quick access heading.
+    Divider(&'static str),
+}
+
+/// Whether the side pane is laid out as Windows 11 Explorer's.
+pub fn explorer_layout() -> bool {
+    config::with(|s| s.nav_layout != "sections")
+}
+
+/// Opens or folds This PC or Network (explorer layout), in every window.
+fn toggle_expanded(id: &'static str) {
+    config::update(|c| {
+        if c.nav_expanded.iter().any(|x| x == id) {
+            c.nav_expanded.retain(|x| x != id);
+        } else {
+            c.nav_expanded.push(id.to_string());
+        }
+    });
+    refresh_all();
 }
 
 /// A place that can be hidden in the preferences.
@@ -380,6 +411,35 @@ impl Sidebar {
         // Rows open on clicks themselves (see item_row): the list loses
         // track of clicks after a drag. This is for the keyboard (Enter).
         self.list.set_activate_on_single_click(false);
+        // Explorer layout: Right opens This PC or Network, Left folds it.
+        {
+            let w = w.clone();
+            self.list.connect_key_press_event(move |l, e| {
+                use gdk::keys::constants as k;
+                let key = e.keyval();
+                let open = if key == k::Right || key == k::KP_Right {
+                    true
+                } else if key == k::Left || key == k::KP_Left {
+                    false
+                } else {
+                    return glib::Propagation::Proceed;
+                };
+                let Some(s) = w.upgrade() else { return glib::Propagation::Proceed };
+                let row = l.focus_child().and_then(|c| c.downcast::<gtk::ListBoxRow>().ok()).or_else(|| l.selected_row());
+                let Some(Item { expander: Some(id), expanded, .. }) = row.and_then(|r| s.item_at(r.index())) else {
+                    return glib::Propagation::Proceed;
+                };
+                if expanded != open {
+                    toggle_expanded(id);
+                    // The rows are new: the focus goes back to this one.
+                    let at = s.rows.borrow().iter().position(|r| matches!(r, Row::Item(Item { expander: Some(x), .. }) if *x == id));
+                    if let Some(r) = at.and_then(|i| l.row_at_index(i as i32)) {
+                        r.grab_focus();
+                    }
+                }
+                glib::Propagation::Stop
+            });
+        }
         {
             self.list.connect_row_activated(move |_, row| {
                 let mouse = gtk::current_event().is_some_and(|e| {
@@ -409,6 +469,12 @@ impl Sidebar {
     /// Rebuilds the list from the places, devices and bookmarks.
     pub fn refresh(self: &Rc<Self>) {
         let cfg = config::get();
+        let rows = if cfg.nav_layout == "sections" { self.section_rows(&cfg) } else { self.explorer_rows(&cfg) };
+        self.show_rows(rows);
+    }
+
+    /// Home, then Quick access, This PC and Drives and Network under their headings.
+    fn section_rows(&self, cfg: &config::Settings) -> Vec<Row> {
         // Home comes first, outside the sections (Explorer's Home).
         let mut rows: Vec<Row> = self
             .items("home")
@@ -433,6 +499,79 @@ impl Sidebar {
                 rows.extend(items.into_iter().map(Row::Item));
             }
         }
+        rows
+    }
+
+    /// Windows 11 Explorer's pane: Home, the pinned folders (the user's
+    /// folders, then the bookmarks), then This PC (the drives, File System
+    /// and Trash) and Network, which fold like a tree.
+    fn explorer_rows(&self, cfg: &config::Settings) -> Vec<Row> {
+        let shown = |i: &Item| i.key.as_ref().is_none_or(|k| !cfg.hidden_places.contains(k));
+        let expanded = |id: &str| cfg.nav_expanded.iter().any(|x| x == id);
+        let mut rows: Vec<Row> = self.items("home").into_iter().filter(shown).map(Row::Item).collect();
+        rows.push(Row::Divider("bookmarks"));
+        let folders = pinned_folder_items();
+        let mut seen: Vec<gio::File> = folders
+            .iter()
+            .filter_map(|i| match &i.target {
+                Target::Location(f) => Some(f.clone()),
+                _ => None,
+            })
+            .collect();
+        seen.push(gio::File::for_path(glib::home_dir()));
+        for mut i in folders.into_iter().filter(shown) {
+            i.pinned = true;
+            rows.push(Row::Item(i));
+        }
+        // A bookmark of a folder that's pinned already is left out.
+        for mut b in bookmark_items() {
+            if matches!(&b.target, Target::Location(f) if seen.iter().any(|s| s.equal(f))) {
+                continue;
+            }
+            b.pinned = true;
+            rows.push(Row::Item(b));
+        }
+        rows.push(Row::Divider("bookmarks"));
+        let mut pc = place(gio::File::for_uri("computer:///"), &tr("This PC"), "computer-symbolic");
+        pc.section = "pc";
+        pc.key = None;
+        pc.tooltip = Some(tr("This PC"));
+        pc.expander = Some("computer");
+        pc.expanded = expanded("computer");
+        rows.push(Row::Item(pc));
+        if expanded("computer") {
+            let mut children = self.local_device_items();
+            // File System and Trash (Explorer has no Recycle Bin here, but
+            // it stays at hand under This PC).
+            children.extend(
+                usual_computer_items()
+                    .into_iter()
+                    .filter(|i| i.trash || i.key.as_deref() == Some("file:///"))
+                    .filter(shown)
+                    .map(|mut i| {
+                        i.section = "devices";
+                        i
+                    }),
+            );
+            rows.extend(children.into_iter().map(|mut i| {
+                i.depth = 1;
+                Row::Item(i)
+            }));
+        }
+        let mut net = network_item();
+        net.expander = Some("network");
+        net.expanded = expanded("network");
+        rows.push(Row::Item(net));
+        if expanded("network") {
+            rows.extend(network_bookmark_items().into_iter().map(|mut i| {
+                i.depth = 1;
+                Row::Item(i)
+            }));
+        }
+        rows
+    }
+
+    fn show_rows(self: &Rc<Self>, rows: Vec<Row>) {
         // Unchanged (the trash or a device sends many changes, right after
         // starting most of all): the rows stay. Rebuilt under a click, the
         // row it began on would be gone.
@@ -452,6 +591,7 @@ impl Sidebar {
             let row = match r {
                 Row::Header(id) => self.header_row(id),
                 Row::Item(item) => self.item_row(item, i),
+                Row::Divider(_) => divider_row(),
             };
             self.list.add(&row);
         }
@@ -499,6 +639,14 @@ impl Sidebar {
     }
 
     fn device_items(&self) -> Vec<Item> {
+        let mut out = self.local_device_items();
+        out.extend(network_bookmark_items());
+        out.push(network_item());
+        out
+    }
+
+    /// The drives, volumes and mounts (not the network places).
+    fn local_device_items(&self) -> Vec<Item> {
         let m = &self.monitor;
         let mut out = vec![];
         for d in m.connected_drives() {
@@ -536,13 +684,6 @@ impl Sidebar {
             }
             out.push(mount_item(&mount, None, None));
         }
-        out.extend(network_bookmark_items());
-        // Explorer's Network.
-        let mut net = place(gio::File::for_uri("network:///"), &tr("Network"), "network-workgroup-symbolic");
-        net.key = None;
-        net.section = "devices";
-        net.tooltip = Some(tr("Network"));
-        out.push(net);
         out
     }
 
@@ -632,8 +773,36 @@ impl Sidebar {
         let row = gtk::ListBoxRow::new();
         row.style_context().add_class("sidebar-row");
         let hb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        // Home has no heading above it: it starts where the headings do.
-        hb.set_margin_start(if item.section == "home" { 4 } else { 26 });
+        if explorer_layout() {
+            // Explorer's tree: a column for the chevrons, children indented.
+            hb.set_margin_start(2 + 16 * i32::from(item.depth));
+            match item.expander {
+                Some(id) => {
+                    let arrow = gtk::Image::from_icon_name(Some(if item.expanded { "pan-down-symbolic" } else { "pan-end-symbolic" }), gtk::IconSize::Menu);
+                    arrow.style_context().add_class("dim-label");
+                    let chevron = gtk::EventBox::new();
+                    chevron.set_visible_window(false);
+                    chevron.add(&arrow);
+                    chevron.set_tooltip_text(Some(&if item.expanded { tr("Collapse") } else { tr("Expand") }));
+                    // The chevron folds; the rest of the row opens the place.
+                    chevron.connect_button_press_event(move |_, e| {
+                        if e.button() == 1 && e.event_type() == gdk::EventType::ButtonPress {
+                            toggle_expanded(id);
+                        }
+                        glib::Propagation::Stop
+                    });
+                    hb.add(&chevron);
+                }
+                None => {
+                    let gap = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+                    gap.set_size_request(16, -1);
+                    hb.add(&gap);
+                }
+            }
+        } else {
+            // Home has no heading above it: it starts where the headings do.
+            hb.set_margin_start(if item.section == "home" { 4 } else { 26 });
+        }
         hb.set_margin_end(4);
         if let Some(icon) = &item.icon {
             let img = gtk::Image::from_gicon(&colored(icon), gtk::IconSize::Menu);
@@ -646,6 +815,13 @@ impl Sidebar {
         label.set_hexpand(true);
         label.style_context().add_class("sidebar-label");
         hb.add(&label);
+        // Explorer shows the pin of pinned folders all the time.
+        if item.pinned {
+            let pin = gtk::Image::from_gicon(&gio::ThemedIcon::from_names(&["view-pin-symbolic", "pin-symbolic"]).upcast::<gio::Icon>(), gtk::IconSize::Menu);
+            pin.style_context().add_class("dim-label");
+            pin.style_context().add_class("sidebar-pin");
+            hb.add(&pin);
+        }
         // Explorer's navigation pane has no eject buttons: drives are taken
         // out with the context menu (or in This PC).
         if let Some(kind) = eject_kind(item).filter(|_| SHOW_EJECT_BUTTONS) {
@@ -737,14 +913,14 @@ impl Sidebar {
     fn item_at(&self, index: i32) -> Option<Item> {
         match self.rows.borrow().get(usize::try_from(index).ok()?)? {
             Row::Item(i) => Some(i.clone()),
-            Row::Header(_) => None,
+            Row::Header(_) | Row::Divider(_) => None,
         }
     }
 
     fn section_at(&self, index: i32) -> Option<&'static str> {
         match self.rows.borrow().get(usize::try_from(index).ok()?)? {
             Row::Item(i) => Some(i.section),
-            Row::Header(id) => Some(id),
+            Row::Header(id) | Row::Divider(id) => Some(id),
         }
     }
 
@@ -942,7 +1118,7 @@ impl Sidebar {
                 }
             }));
             let u2 = uri.clone();
-            add(n_("_Remove"), Box::new(move || {
+            add(if item.pinned { n_("Unpin from _Quick access") } else { n_("_Remove") }, Box::new(move || {
                 let _ = util::edit_bookmarks(|b| b.retain(|(u, _)| *u != u2));
             }));
         }
@@ -1090,8 +1266,10 @@ impl Sidebar {
                 // So do folders dropped on a bookmark; with Shift they go
                 // into its folder.
                 (_, Some(Item { bookmark: Some(_), .. })) if bookmarking(self.list.upcast_ref()) => (Some(row), gdk::DragAction::LINK),
+                // This PC isn't a folder to drop into.
+                (Some("pc"), _) => none,
                 (_, Some(Item { target: Target::Location(f), .. })) => {
-                    let a = crate::pane::choose_action(self.list.upcast_ref(), ctx, &f);
+                    let a =crate::pane::choose_action(self.list.upcast_ref(), ctx, &f);
                     (Some(row), a)
                 }
                 _ => none,
@@ -1140,7 +1318,7 @@ impl Sidebar {
                 if src == dest {
                     return false;
                 }
-                let mut order = ordered_places(&computer_keys());
+                let mut order = ordered_places(&place_keys());
                 let at = order.iter().position(|k| *k == dest).unwrap_or(0);
                 order.retain(|k| *k != src);
                 order.insert(at.min(order.len()), src);
@@ -1215,6 +1393,7 @@ impl Row {
     fn signature(&self) -> String {
         match self {
             Row::Header(id) => format!("header:{id}"),
+            Row::Divider(id) => format!("divider:{id}"),
             Row::Item(i) => i.signature(),
         }
     }
@@ -1231,7 +1410,10 @@ impl Item {
         };
         let icon = self.icon.as_ref().and_then(IconExt::to_string).unwrap_or_default();
         let removal = eject_kind(self).map_or(0, |k| k as u8 + 1);
-        format!("{}\n{:?}\n{}\n{icon}\n{:?}\n{target}\n{removal}\n{:?}\n{}", self.section, self.key, self.label, self.tooltip, self.bookmark, self.trash)
+        format!(
+            "{}\n{:?}\n{}\n{icon}\n{:?}\n{target}\n{removal}\n{:?}\n{}\n{}\n{:?}\n{}\n{}",
+            self.section, self.key, self.label, self.tooltip, self.bookmark, self.trash, self.pinned, self.expander, self.expanded, self.depth
+        )
     }
 
     fn blank(section: &'static str) -> Item {
@@ -1247,6 +1429,10 @@ impl Item {
             drive: None,
             bookmark: None,
             trash: false,
+            pinned: false,
+            expander: None,
+            expanded: false,
+            depth: 0,
         }
     }
 }
@@ -1281,6 +1467,63 @@ fn place(f: gio::File, label: &str, icon: &str) -> Item {
 /// The Home entry, shown above the sections as Explorer's Home is.
 fn home_item() -> Item {
     Item { section: "home", ..place(gio::File::for_path(glib::home_dir()), &tr("Home"), "user-home-symbolic") }
+}
+
+/// Explorer's Network.
+fn network_item() -> Item {
+    let mut net = place(gio::File::for_uri("network:///"), &tr("Network"), "network-workgroup-symbolic");
+    net.key = None;
+    net.section = "devices";
+    net.tooltip = Some(tr("Network"));
+    net
+}
+
+/// The user's folders in Explorer's order (Desktop, Downloads, Documents,
+/// Pictures, Music, Videos, then the others), without File System and Trash.
+fn explorer_folders() -> Vec<Item> {
+    use glib::UserDirectory as U;
+    let rank: Vec<String> = [U::Desktop, U::Downloads, U::Documents, U::Pictures, U::Music, U::Videos]
+        .into_iter()
+        .filter_map(glib::user_special_dir)
+        .map(|p| gio::File::for_path(p).uri().to_string())
+        .collect();
+    let mut out: Vec<Item> = usual_computer_items().into_iter().filter(|i| !i.trash && i.key.as_deref() != Some("file:///")).collect();
+    out.sort_by_key(|i| i.key.as_ref().and_then(|k| rank.iter().position(|r| r == k)).unwrap_or(rank.len()));
+    out
+}
+
+/// The explorer layout's pinned user folders, in the order the user set.
+fn pinned_folder_items() -> Vec<Item> {
+    let mut out = explorer_folders();
+    let order = ordered_places(&out.iter().filter_map(|i| i.key.clone()).collect::<Vec<_>>());
+    out.sort_by_key(|i| i.key.as_ref().and_then(|k| order.iter().position(|o| o == k)).unwrap_or(usize::MAX));
+    out
+}
+
+/// The keys of the places that can be dragged into another order, in the
+/// layout's usual order.
+fn place_keys() -> Vec<String> {
+    if !explorer_layout() {
+        return computer_keys();
+    }
+    let mut keys: Vec<String> = explorer_folders().into_iter().filter_map(|i| i.key).collect();
+    let rest: Vec<String> = computer_keys().into_iter().filter(|k| !keys.contains(k)).collect();
+    keys.extend(rest);
+    keys
+}
+
+/// A thin line between the explorer layout's groups.
+fn divider_row() -> gtk::ListBoxRow {
+    let row = gtk::ListBoxRow::new();
+    row.set_activatable(false);
+    row.set_selectable(false);
+    row.set_can_focus(false);
+    row.style_context().add_class("sidebar-divider");
+    let sep = gtk::Separator::new(gtk::Orientation::Horizontal);
+    sep.set_margin_top(8);
+    sep.set_margin_bottom(8);
+    row.add(&sep);
+    row
 }
 
 /// Desktop, the user's folders (Documents, Music, …), File System and

@@ -877,6 +877,17 @@ impl AppWindow {
             glib::Propagation::Proceed
         });
         f.head(&sp, &tr("Appearance"));
+        let layout = gtk::ComboBoxText::new();
+        layout.append(Some("explorer"), &tr("Explorer (pinned folders, This PC, Network)"));
+        layout.append(Some("sections"), &tr("Sections with headings"));
+        layout.set_active_id(Some(&s.nav_layout));
+        layout.connect_changed(|c| {
+            if let Some(id) = c.active_id() {
+                config::update(|s| s.nav_layout = id.to_string());
+                crate::sidebar::refresh_all();
+            }
+        });
+        f.option(&sp, &tr("Layout:"), layout.upcast_ref());
         let custom = f.check(&tr("Custom _row height:"));
         let height = gtk::SpinButton::with_range(16.0, 80.0, 1.0);
         height.set_value(if s.sidebar_row_height > 0 { s.sidebar_row_height } else { 36 } as f64);

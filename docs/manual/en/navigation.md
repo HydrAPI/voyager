@@ -33,17 +33,20 @@ Besides Back, Forward and Open Parent, the Go menu goes straight to your **Home 
 
 Bookmarks are folders you go to often, listed in the side pane and the Bookmarks menu.
 
-- **Bookmarks → Add Bookmark** (<kbd>Ctrl</kbd>+<kbd>D</kbd>) bookmarks the folder you're in. Folders dragged onto the side pane's Bookmarks heading, or onto a bookmark, become bookmarks too (with <kbd>Shift</kbd>, dropped on a bookmark, they go into its folder instead).
+- **Bookmarks → Add Bookmark** (<kbd>Ctrl</kbd>+<kbd>D</kbd>) bookmarks the folder you're in. Folders dragged onto a thin line in the side pane (the Bookmarks heading with the sections layout), or onto a bookmark, become bookmarks too (with <kbd>Shift</kbd>, dropped on a bookmark, they go into its folder instead).
 - **Bookmarks → Edit Bookmarks…** (<kbd>Ctrl</kbd>+<kbd>B</kbd>) lists them: drag them into another order, double-click a name to rename it, add or remove them.
 
 Voyager's bookmarks are the ones Caja, other GTK file managers and the GTK file chooser (the Open and Save dialogs of most programs) use, so a bookmark added in one shows in all of them.
 
 ## The side pane
 
-The side pane (<kbd>F9</kbd> shows or hides it) starts with **Home**, your home folder, as in Windows Explorer. Below it are three sections, by default in the order Windows Explorer has them:
+The side pane (<kbd>F9</kbd> shows or hides it) is laid out as in Windows 11 Explorer:
 
-- **Bookmarks:** your bookmarks.
-- **Computer:** the desktop, your other folders, the file system, the trash, and the like.
-- **Devices:** drives, memory cards, discs, phones and servers: see [Drives and network places](drives-and-network.md).
+- **Home:** your home folder.
+- **Pinned folders:** Desktop, Downloads, Documents, Pictures, Music and Videos, then your bookmarks, each with a pin at the right. A right click on a bookmark and **Unpin from Quick access** removes the bookmark; your own folders stay.
+- **This PC:** a click opens This PC. The chevron in front of it shows or hides its entries: drives, memory cards, discs and phones (see [Drives and network places](drives-and-network.md)), the File System and the Trash. Right and Left do the same from the keyboard.
+- **Network:** a click opens the network; its chevron shows or hides the servers you added.
 
-Drag a section's heading up or down to put the sections in another order. Home stays on top. Whether Home shows, which entries the Computer section shows, and how tall the rows are, is set in **Preferences → Side Pane**. Files dropped on an entry go there.
+Thin lines separate Home, the pinned folders and This PC. Files dropped on an entry go there. Whether Home shows, which of your folders are pinned and in which order (drag them in the side pane too), and how tall the rows are, is set in **Preferences → Side Pane**.
+
+**Preferences → Side Pane → Layout** switches to **Sections with headings**: Home, then the sections Bookmarks, Computer (your folders, the file system and the trash) and Devices (drives and servers), each folding with a click on its heading. Drag a section's heading up or down to put the sections in another order.
