@@ -4738,3 +4738,24 @@ msgstr ""
 #: src/window/prefs.rs:2291
 msgid "Name _patterns:"
 msgstr ""
+
+msgid "Date modified"
+msgstr ""
+
+msgid "File folder"
+msgstr ""
+
+msgid ","
+msgstr ""
+
+msgid "{n} KB"
+msgstr ""
+
+msgid "Windows (KB)"
+msgstr ""
+
+msgid "Standard"
+msgstr ""
+
+msgid "Sizes in the list view:"
+msgstr ""

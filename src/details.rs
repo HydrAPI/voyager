@@ -37,7 +37,7 @@ const fn d(id: &'static str, title: &'static str, menu: Option<&'static str>, xa
 pub const DETAILS: &[Detail] = &[
     d("size", n_("Size"), Some(n_("By _Size")), 1.0, 90, true),
     d("type", n_("Type"), Some(n_("By _Type")), 0.0, 130, false),
-    d("mtime", n_("Modified"), Some(n_("By Modification _Date")), 0.0, 150, true),
+    d("mtime", n_("Date modified"), Some(n_("By Modification _Date")), 0.0, 150, true),
     d("atime", n_("Accessed"), Some(n_("By _Access Date")), 0.0, 150, true),
     d("btime", n_("Created"), Some(n_("By _Creation Date")), 0.0, 150, true),
     d("owner", n_("Owner"), Some(n_("By _Owner")), 0.0, 90, false),
@@ -52,8 +52,9 @@ pub const DETAILS: &[Detail] = &[
     Detail { id: "orig", title: n_("Original Location"), menu: None, xalign: 0.0, min_width: 160, desc_first: false, trash: true },
 ];
 
-/// The list view's columns until chosen otherwise (Voyager's from the start).
-pub const DEFAULT_COLUMNS: &[&str] = &["size", "type", "mtime"];
+/// The list view's columns until chosen otherwise, in Windows Explorer's
+/// order: Date modified, Type, Size.
+pub const DEFAULT_COLUMNS: &[&str] = &["mtime", "type", "size"];
 /// The icon captions until chosen otherwise, as in Caja: more show as the
 /// icons get bigger (see shown_captions), "none" keeps a place empty.
 pub const DEFAULT_CAPTIONS: &[&str] = &["none", "size", "mtime"];

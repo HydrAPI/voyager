@@ -185,6 +185,44 @@ pub fn set_iec_units(on: bool) {
     IEC_UNITS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// How the list view's Size column shows file sizes: true for Windows
+/// Explorer's whole kilobytes ("1,234 KB"), false for format_size's.
+static LIST_SIZE_WINDOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// "windows" (Explorer's "16 KB") or "standard" (as format_size has it).
+pub fn set_list_size_format(name: &str) {
+    LIST_SIZE_WINDOWS.store(name != "standard", std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn list_size_windows() -> bool {
+    LIST_SIZE_WINDOWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A file's size in the list view's Size column, as the setting has it.
+pub fn list_size(n: u64) -> String {
+    if list_size_windows() {
+        // TRANSLATORS: the thousands separator in sizes like "1,234 KB".
+        kb_size(n, &crate::i18n::tr(","))
+    } else {
+        format_size(n)
+    }
+}
+
+/// A size as Windows Explorer's Details view shows it: in whole
+/// kilobytes of 1024 bytes, rounded up, with `sep` between thousands.
+pub fn kb_size(n: u64, sep: &str) -> String {
+    let kb = n.div_ceil(1024).to_string();
+    let mut digits = String::new();
+    for (i, c) in kb.chars().enumerate() {
+        if i > 0 && (kb.len() - i) % 3 == 0 {
+            digits.push_str(sep);
+        }
+        digits.push(c);
+    }
+    // TRANSLATORS: a size in kilobytes in the list view, as in Windows Explorer.
+    crate::i18n::fill(&crate::i18n::tr("{n} KB"), &[("n", &digits)])
+}
+
 pub fn format_size(n: u64) -> String {
     let flags = if IEC_UNITS.load(std::sync::atomic::Ordering::Relaxed) { glib::FormatSizeFlags::IEC_UNITS } else { glib::FormatSizeFlags::DEFAULT };
     glib::format_size_full(n, flags).to_string()
@@ -1321,6 +1359,18 @@ mod tests {
         let iec = [format_size(1000), format_size(1024), format_size(1_572_864)];
         set_iec_units(false);
         assert_eq!(iec, ["1000 bytes", "1.0\u{a0}KiB", "1.5\u{a0}MiB"]);
+    }
+
+    #[test]
+    fn sizes_in_kilobytes() {
+        assert_eq!(kb_size(0, ","), "0 KB");
+        assert_eq!(kb_size(1, ","), "1 KB");
+        assert_eq!(kb_size(1024, ","), "1 KB");
+        assert_eq!(kb_size(1025, ","), "2 KB");
+        assert_eq!(kb_size(1_263_616, ","), "1,234 KB");
+        assert_eq!(kb_size(1_263_617, ","), "1,235 KB");
+        assert_eq!(kb_size(1024 * 1_234_567, "."), "1.234.567 KB");
+        assert_eq!(kb_size(1024 * 999, ","), "999 KB");
     }
 
     #[test]

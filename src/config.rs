@@ -282,8 +282,13 @@ settings! {
     /// File sizes in IEC units (KiB, MiB) instead of SI (kB, MB); see
     /// util::format_size.
     iec_units: bool = false,
+    /// How the list view's Size column shows file sizes: "windows" (whole
+    /// KB, as Windows Explorer) or "standard" (as util::format_size).
+    /// Config files from before it keep "standard" (see load).
+    list_size_format: String = "windows".into(),
     /// How dates are shown: "informal" (Today 14:00), "locale" or "iso".
-    date_format: String = "informal".into(),
+    /// "locale" is closest to Windows Explorer's Details view.
+    date_format: String = "locale".into(),
     /// The language of Voyager's texts (a translation's code, "en"), or ""
     /// for the system's; applies when Voyager starts (see i18n).
     language: String = String::new(),
@@ -444,7 +449,12 @@ pub fn migrate_from_arkha() {
 
 fn load() -> Settings {
     let Some(kf) = crate::util::load_settings(&path()) else { return Settings::default() };
-    from_keyfile(&kf)
+    let mut s = from_keyfile(&kf);
+    // Sizes looked as before for those who had Voyager before the setting.
+    if !kf.has_key(GROUP, "list_size_format").unwrap_or(false) {
+        s.list_size_format = "standard".into();
+    }
+    s
 }
 
 /// The settings in a config file; anything missing or invalid keeps its default.

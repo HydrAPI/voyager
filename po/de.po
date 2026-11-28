@@ -4624,3 +4624,24 @@ msgstr "_Optionen"
 
 msgid "See more"
 msgstr "Mehr anzeigen"
+
+msgid "Date modified"
+msgstr "Änderungsdatum"
+
+msgid "File folder"
+msgstr "Dateiordner"
+
+msgid ","
+msgstr "."
+
+msgid "{n} KB"
+msgstr "{n} KB"
+
+msgid "Windows (KB)"
+msgstr "Windows (KB)"
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "Sizes in the list view:"
+msgstr "Größen in der Listenansicht:"

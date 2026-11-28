@@ -563,6 +563,21 @@ impl AppWindow {
             },
         );
         f.indent(&dp, iec.upcast_ref());
+        // The list view's Size column: Windows Explorer's whole KB or as above.
+        let sizes = gtk::ComboBoxText::new();
+        let example = 1_263_616;
+        sizes.append(Some("windows"), &fill(&tr("{format}: {example}"), &[("format", &tr("Windows (KB)")), ("example", &util::kb_size(example, &tr(",")))]));
+        sizes.append(Some("standard"), &fill(&tr("{format}: {example}"), &[("format", &tr("Standard")), ("example", &util::format_size(example))]));
+        sizes.set_active_id(Some(&s.list_size_format));
+        sizes.connect_changed(|c| {
+            if let Some(id) = c.active_id() {
+                config::update(|s| s.list_size_format = id.to_string());
+                util::set_list_size_format(&id);
+                // Sizes are formatted when rows are made.
+                for_all_panes(|p| p.reload());
+            }
+        });
+        f.option(&dp, &tr("Sizes in the list view:"), sizes.upcast_ref());
         // Each choice shows how a date looks with it, as in Caja.
         let dates = gtk::ComboBoxText::new();
         let now = glib::DateTime::now_local().map(|d| d.to_unix()).unwrap_or(0);

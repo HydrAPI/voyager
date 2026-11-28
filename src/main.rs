@@ -97,6 +97,7 @@ fn main() -> glib::ExitCode {
         a11y::fix_defunct_states();
         util::set_iec_units(config::with(|s| s.iec_units));
         util::set_date_format(&config::with(|s| s.date_format.clone()));
+        util::set_list_size_format(&config::with(|s| s.list_size_format.clone()));
         sidebar::init_automount();
         sidebar::reconnect_bookmarks();
         // "Show in folder" for other programs.

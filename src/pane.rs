@@ -258,7 +258,8 @@ thread_local! {
 
 pub fn type_description(ctype: &str, is_dir: bool) -> String {
     if is_dir {
-        return tr("Folder");
+        // As Windows Explorer calls it.
+        return tr("File folder");
     }
     TYPE_DESC.with(|t| {
         if let Some(d) = t.borrow().get(ctype) {
@@ -2182,7 +2183,9 @@ impl Pane {
         // A folder's number of items is filled in once counted (see
         // count_dirs); "—" where it isn't counted (Preferences → Previews).
         let counted = is_dir && self.counts_items(&child);
-        let (size_val, size_text) = if is_dir { (0u64, if counted { String::new() } else { "—".to_string() }) } else { (size, util::format_size(size)) };
+        // Explorer leaves a folder's size empty, so the Windows format has no "—".
+        let uncounted = if util::list_size_windows() { String::new() } else { "—".to_string() };
+        let (size_val, size_text) = if is_dir { (0u64, if counted { String::new() } else { uncounted }) } else { (size, util::list_size(size)) };
         let tdesc = if util::info_is_symlink(info) && !is_dir {
             // TRANSLATORS: the type of a link: "Link (PNG image)".
             fill(&tr("Link ({type})"), &[("type", &type_description(&ctype, false))])
@@ -5009,7 +5012,7 @@ mod tests {
             assert_eq!(ViewMode::from_str(m.as_str()), m);
         }
         assert_eq!(ViewMode::from_str("bogus"), ViewMode::Icon);
-        assert_eq!(type_description("inode/directory", true), "Folder");
+        assert_eq!(type_description("inode/directory", true), "File folder");
         assert!(!type_description("text/plain", false).is_empty());
     }
 
