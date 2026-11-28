@@ -332,8 +332,17 @@ fn title_tab(pane: &Rc<Pane>, nb: &gtk::Notebook, page: &gtk::Widget, selected: 
     let label = gtk::Label::new(None);
     label.set_ellipsize(pango::EllipsizeMode::End);
     label.set_xalign(0.0);
-    label.set_width_chars(12);
-    label.set_max_width_chars(20);
+    let win11 = config::with(|s| s.look != "system");
+    if win11 {
+        // Explorer's tabs: 240px wide, shrinking to 160px when there are
+        // many (the label gives way), then the strip scrolls.
+        ev.set_size_request(160, 40);
+        label.set_width_chars(1);
+        label.set_max_width_chars(22);
+    } else {
+        label.set_width_chars(12);
+        label.set_max_width_chars(20);
+    }
     // The pane keeps its notebook label up to date: follow it.
     pane.tab_label.bind_property("label", &label, "label").sync_create().build();
     pane.tab_label.bind_property("tooltip-text", &ev, "tooltip-text").sync_create().build();
@@ -342,6 +351,13 @@ fn title_tab(pane: &Rc<Pane>, nb: &gtk::Notebook, page: &gtk::Widget, selected: 
     close.set_relief(gtk::ReliefStyle::None);
     close.set_focus_on_click(false);
     close.set_tooltip_text(Some(&tr("Close tab")));
+    if win11 {
+        // A 24x24 button with Explorer's 12px dismiss glyph.
+        if let Some(img) = close.image().and_then(|i| i.downcast::<gtk::Image>().ok()) {
+            img.set_pixel_size(12);
+        }
+        close.set_valign(gtk::Align::Center);
+    }
     let close_pane = {
         let wp = Rc::downgrade(pane);
         move || {
@@ -384,6 +400,79 @@ fn title_tab(pane: &Rc<Pane>, nb: &gtk::Notebook, page: &gtk::Widget, selected: 
         glib::Propagation::Proceed
     });
     ev
+}
+
+/// The icon of Voyager's own `own` when the icon theme finds it, else the
+/// theme's `fallback`.
+fn own_icon_or(own: &str, fallback: &str) -> gio::Icon {
+    let found = gtk::IconTheme::default().is_some_and(|t| t.has_icon(own));
+    gio::ThemedIcon::new(if found { own } else { fallback }).upcast()
+}
+
+/// Explorer's caption buttons for the title bar: Minimize, Maximize (or
+/// Restore Down while maximized) and Close, flat, 46x32, 10px glyphs.
+fn caption_buttons(window: &gtk::ApplicationWindow) -> gtk::Box {
+    let bx = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    bx.set_valign(gtk::Align::Start);
+    bx.style_context().add_class("voyager-captions");
+    let button = |own: &str, fallback: &str, class: &str, tip: &str| {
+        let b = gtk::Button::new();
+        let img = gtk::Image::from_gicon(&own_icon_or(own, fallback), gtk::IconSize::Menu);
+        img.set_pixel_size(10);
+        b.add(&img);
+        b.set_relief(gtk::ReliefStyle::None);
+        b.set_focus_on_click(false);
+        b.set_can_focus(false);
+        b.set_tooltip_text(Some(tip));
+        b.style_context().add_class("voyager-caption");
+        b.style_context().add_class(class);
+        bx.pack_start(&b, false, false, 0);
+        (b, img)
+    };
+    let (min, _) = button("voyager-caption-minimize-symbolic", "window-minimize-symbolic", "minimize", &tr("Minimize"));
+    let (max, max_img) = button("voyager-caption-maximize-symbolic", "window-maximize-symbolic", "maximize", &tr("Maximize"));
+    let (close, _) = button("voyager-caption-close-symbolic", "window-close-symbolic", "close", &tr("Close"));
+    let w = window.downgrade();
+    min.connect_clicked(move |_| {
+        if let Some(w) = w.upgrade() {
+            w.iconify();
+        }
+    });
+    let w = window.downgrade();
+    max.connect_clicked(move |_| {
+        if let Some(w) = w.upgrade() {
+            if w.is_maximized() {
+                w.unmaximize();
+            } else {
+                w.maximize();
+            }
+        }
+    });
+    let w = window.downgrade();
+    close.connect_clicked(move |_| {
+        if let Some(w) = w.upgrade() {
+            w.close();
+        }
+    });
+    // Two overlapping squares while maximized, as Explorer's Restore Down.
+    let set_max = move |b: &gtk::Button, img: &gtk::Image, maximized: bool| {
+        let (own, fallback, tip) = if maximized {
+            ("voyager-caption-restore-symbolic", "window-restore-symbolic", tr("Restore Down"))
+        } else {
+            ("voyager-caption-maximize-symbolic", "window-maximize-symbolic", tr("Maximize"))
+        };
+        img.set_from_gicon(&own_icon_or(own, fallback), gtk::IconSize::Menu);
+        img.set_pixel_size(10);
+        b.set_tooltip_text(Some(&tip));
+    };
+    window.connect_window_state_event(move |_, e| {
+        if e.changed_mask().contains(gdk::WindowState::MAXIMIZED) {
+            set_max(&max, &max_img, e.new_window_state().contains(gdk::WindowState::MAXIMIZED));
+        }
+        glib::Propagation::Proceed
+    });
+    bx.show_all();
+    bx
 }
 
 fn for_all_panes(f: impl Fn(&Rc<Pane>)) {
@@ -515,12 +604,24 @@ impl AppWindow {
         window.add(&vbox);
 
         // ---------------- title bar with the tabs (Explorer's)
+        // The "windows11" look: Explorer's title bar, address row and
+        // command bar (sizes in theme.rs; what's built differently here).
+        let win11 = s.look != "system";
         let title_strip = s.title_tabs.then(|| {
             let header = gtk::HeaderBar::new();
-            header.set_show_close_button(true);
             header.style_context().add_class("voyager-titlebar-tabs");
+            if win11 {
+                // Explorer's three flat 46x32 caption buttons with its
+                // own glyphs, instead of the theme's title buttons.
+                header.set_show_close_button(false);
+                header.pack_end(&caption_buttons(&window));
+            } else {
+                header.set_show_close_button(true);
+            }
             let strip = gtk::Box::new(gtk::Orientation::Horizontal, 0);
             strip.set_halign(gtk::Align::Start);
+            // The tabs stand on the bottom edge, touching the address row.
+            strip.set_valign(gtk::Align::End);
             // Many tabs scroll instead of widening the window. The tabs take
             // the title's place: no title text, as in Explorer.
             let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
@@ -536,7 +637,8 @@ impl AppWindow {
 
         // ---------------- command bar (Explorer's: New, clipboard, Sort, View)
         let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
-        toolbar.set_border_width(4);
+        // The look's CSS pads it instead (48px tall, as Explorer's).
+        toolbar.set_border_width(if win11 { 0 } else { 4 });
         toolbar.style_context().add_class("primary-toolbar");
         toolbar.style_context().add_class("voyager-commandbar");
         // Button texts, kept to show or hide them (Preferences → Display).
@@ -564,6 +666,10 @@ impl AppWindow {
             b.set_tooltip_text(Some(tip));
             b.set_action_name(Some(action));
             b.set_focus_on_click(false);
+            if label.is_none() || !always {
+                // 32x32 in the windows11 look, like Explorer's icon buttons.
+                b.style_context().add_class("voyager-icon-button");
+            }
             b
         };
         let back_btn = tbtn("go-previous-symbolic", &tr("Go to the previous visited location (right-click for history)"), "win.back", None, false);
@@ -571,7 +677,8 @@ impl AppWindow {
         let up_btn = tbtn("go-up-symbolic", &tr("Open the parent folder"), "win.up", None, false);
         let reload_btn = tbtn("view-refresh-symbolic", &tr("Reload the current location"), "win.reload", None, false);
         // The navigation buttons sit in front of the address (see locbar).
-        let nav_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let nav_box = gtk::Box::new(gtk::Orientation::Horizontal, if win11 { 4 } else { 0 });
+        nav_box.style_context().add_class("voyager-nav");
         for b in [&back_btn, &fwd_btn, &up_btn, &reload_btn] {
             nav_box.pack_start(b, false, false, 0);
         }
@@ -676,14 +783,17 @@ impl AppWindow {
         more_btn.set_focus_on_click(false);
         more_btn.set_tooltip_text(Some(&tr("See more")));
         more_btn.set_menu_model(Some(&more_menu));
+        more_btn.style_context().add_class("voyager-icon-button");
         toolbar.pack_start(&more_btn, false, false, 0);
         toolbar.pack_end(&search_btn, false, false, 0);
         let spinner = gtk::Spinner::new();
         toolbar.pack_end(&spinner, false, false, 6);
 
         // ---------------- location bar
-        let locbar = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        locbar.set_border_width(4);
+        // Explorer: 8px between the navigation buttons, the address and
+        // the search box; the look's CSS pads the row to 48px.
+        let locbar = gtk::Box::new(gtk::Orientation::Horizontal, if win11 { 8 } else { 4 });
+        locbar.set_border_width(if win11 { 0 } else { 4 });
         locbar.style_context().add_class("voyager-locbar");
         locbar.pack_start(&nav_box, false, false, 0);
         let loc_toggle = gtk::ToggleButton::new();
@@ -781,9 +891,13 @@ impl AppWindow {
         // Explorer's search box: always there, a quarter of the row.
         let quick_search = gtk::Entry::new();
         quick_search.set_width_chars(28);
+        if win11 {
+            // Explorer's search box keeps its width (about 260px).
+            quick_search.set_size_request(260, -1);
+        }
         quick_search.style_context().add_class("voyager-search");
         quick_search.set_icon_from_icon_name(gtk::EntryIconPosition::Secondary, Some(crate::icons::styled("edit-find-symbolic")));
-        locbar.pack_start(&quick_search, false, false, 3);
+        locbar.pack_start(&quick_search, false, false, if win11 { 0 } else { 3 });
         let split_btn = gtk::ToggleButton::new();
         split_btn.add(&gtk::Image::from_icon_name(Some(crate::icons::styled("view-dual-symbolic")), gtk::IconSize::Button));
         split_btn.set_action_name(Some("win.split-view"));
@@ -807,7 +921,17 @@ impl AppWindow {
         let info_btn = gtk::ToggleButton::new();
         // A window with a panel on its right; fallbacks for themes without it.
         let info_icon = gio::ThemedIcon::from_names(&["sidebar-show-right-symbolic", "view-right-pane-symbolic", "dialog-information-symbolic"]);
-        info_btn.add(&gtk::Image::from_gicon(&crate::icons::styled_icon(&info_icon.upcast()), gtk::IconSize::Button));
+        let info_image = gtk::Image::from_gicon(&crate::icons::styled_icon(&info_icon.upcast()), gtk::IconSize::Button);
+        if win11 {
+            // Explorer's "Details" button: the icon and the word.
+            let bx = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            bx.pack_start(&info_image, false, false, 0);
+            bx.pack_start(&gtk::Label::new(Some(&tr("Details"))), false, false, 0);
+            info_btn.add(&bx);
+            info_btn.set_relief(gtk::ReliefStyle::None);
+        } else {
+            info_btn.add(&info_image);
+        }
         info_btn.set_action_name(Some("win.info-panel"));
         info_btn.set_tooltip_text(Some(&tr("Info panel: the selected item's picture and details, in this folder (F11)")));
         info_btn.set_focus_on_click(false);

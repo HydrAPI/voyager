@@ -439,6 +439,42 @@ tooltip label { color: @w_text; }
 
 /* ---- preferences search */
 .voyager-search-hit { background-color: alpha(#ffc800, 0.35); border-radius: 3px; }
+/* ---- chrome: title bar, address row, command bar (Explorer 23H2 sizes) */
+headerbar.voyager-titlebar-tabs { padding: 0 0 0 8px; min-height: 48px; }
+.voyager-captions button.voyager-caption {
+    background-image: none; background-color: transparent; border: none; border-radius: 0; box-shadow: none;
+    min-width: 46px; min-height: 32px; padding: 0; margin: 0; color: @w_text;
+}
+.voyager-captions button.voyager-caption image { color: @w_text; }
+.voyager-captions button.voyager-caption:hover { background-color: @w_hover; }
+.voyager-captions button.voyager-caption:active { background-color: @w_pressed; }
+.voyager-captions button.voyager-caption.close:hover { background-color: #c42b1c; }
+.voyager-captions button.voyager-caption.close:active { background-color: alpha(#c42b1c, 0.9); }
+.voyager-captions button.voyager-caption.close:hover image, .voyager-captions button.voyager-caption.close:active image { color: #ffffff; }
+.voyager-captions button.voyager-caption:backdrop image { color: @w_dim; }
+.voyager-title-tab {
+    border: none; border-radius: 8px 8px 0 0; padding: 0 6px 0 12px; margin: 0; min-height: 40px;
+}
+.voyager-title-tab label { color: @w_text; font-size: 9pt; }
+.voyager-title-tab:hover { background-color: @w_hover; }
+.voyager-title-tab.voyager-selected, .voyager-title-tab.voyager-selected:hover { background-color: @w_bar; }
+.voyager-title-tab button {
+    background-color: transparent; border: none; border-radius: 4px; padding: 0; min-width: 24px; min-height: 24px;
+}
+.voyager-title-tab button:hover { background-color: @w_hover; }
+.voyager-title-tab:not(.voyager-selected):not(:hover) button { opacity: 0; }
+.voyager-titlebar-tabs button.voyager-title-new-tab {
+    border: none; padding: 0; margin: 0 0 0 4px; min-width: 32px; min-height: 32px; border-radius: 4px;
+}
+.voyager-locbar { padding: 4px 8px; min-height: 40px; }
+.voyager-nav button { padding: 0; min-width: 30px; min-height: 30px; }
+.voyager-commandbar { padding: 8px; min-height: 32px; }
+.voyager-commandbar button { padding: 0 8px; min-height: 30px; }
+.voyager-commandbar button.voyager-icon-button { padding: 0; min-width: 30px; }
+.voyager-commandbar label { color: @w_text; font-size: 9pt; }
+.voyager-commandbar separator { min-width: 1px; min-height: 20px; margin: 6px 4px; background-color: @w_border; }
+.voyager-locbar button:disabled, .voyager-commandbar button:disabled { opacity: 0.36; }
+/* ---- end chrome */
 "#;
 
 /// Over the application level, so it beats Voyager's own per-widget CSS

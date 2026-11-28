@@ -195,7 +195,9 @@ settings! {
     /// no zoom or view buttons there, so they are off unless turned on.
     show_zoom_buttons: bool = false,
     show_view_buttons: bool = false,
-    show_split_button: bool = true,
+    /// Explorer has no split-view button: off unless turned on (View,
+    /// Extra Pane still opens the second pane).
+    show_split_button: bool = false,
     /// The Swap Panes button beside it (shown in split view).
     show_swap_button: bool = true,
     show_info_button: bool = true,

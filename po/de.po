@@ -4704,3 +4704,15 @@ msgstr "Abschnitte mit Überschriften"
 
 msgid "Layout:"
 msgstr "Aufbau:"
+
+msgid "Minimize"
+msgstr "Minimieren"
+
+msgid "Maximize"
+msgstr "Maximieren"
+
+msgid "Restore Down"
+msgstr "Verkleinern"
+
+msgid "Close"
+msgstr "Schließen"
