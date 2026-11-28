@@ -1594,6 +1594,8 @@ impl AppWindow {
                 w.set_state("show-hidden", v.to_variant());
             }
             for_all_panes(|p| p.set_show_hidden(v));
+            // The navigation pane's tree lists hidden folders or not.
+            crate::sidebar::refresh_all();
         });
         // The info panel, shown per folder (see Pane::set_info_panel).
         self.add_toggle("info-panel", false, |w, v| {

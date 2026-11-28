@@ -211,10 +211,10 @@ struct Item {
     /// Explorer layout: a pin at the right (Quick access).
     pinned: bool,
     /// Explorer layout: what the chevron in front of it folds ("computer",
-    /// "network"), and whether it's open.
-    expander: Option<&'static str>,
+    /// "network", or a folder's URI in the tree), and whether it's open.
+    expander: Option<String>,
     expanded: bool,
-    /// Explorer layout: indented under This PC or Network.
+    /// Explorer layout: how far in the tree it's indented.
     depth: u8,
 }
 
@@ -226,9 +226,54 @@ enum Row {
     Divider(&'static str),
 }
 
-/// How much further in Explorer's navigation pane has the places under
-/// This PC or Network.
-const EXPLORER_INDENT: i32 = 24;
+/// How much further in Explorer's navigation pane has each level of the tree.
+const EXPLORER_INDENT: i32 = 16;
+
+mod tree;
+
+/// Opens or folds a row of the tree: This PC and Network (remembered), or a
+/// folder (for the session).
+fn toggle_node(id: &str) {
+    match id {
+        "computer" => toggle_expanded("computer"),
+        "network" => toggle_expanded("network"),
+        uri => tree::toggle(uri),
+    }
+}
+
+/// Adds a folder of the tree and, if it's open, its subfolders under it.
+fn push_tree(rows: &mut Vec<Row>, mut item: Item, show_hidden: bool) {
+    let Target::Location(f) = &item.target else {
+        rows.push(Row::Item(item));
+        return;
+    };
+    let uri = f.uri().to_string();
+    let open = tree::is_open(&uri);
+    let kids = if open { tree::children(&uri).map(|all| tree::visible_children(&all, show_hidden)) } else { None };
+    // A chevron until it's known to have no subfolders (to show).
+    let some = tree::may_have_children(&uri) && kids.as_ref().is_none_or(|(v, more)| !v.is_empty() || *more);
+    item.expander = some.then(|| uri.clone());
+    item.expanded = some && open;
+    let depth = item.depth.saturating_add(1);
+    rows.push(Row::Item(item));
+    let Some((kids, more)) = kids else { return };
+    for c in kids {
+        let mut i = place(gio::File::for_uri(&c.uri), &c.name, "folder-symbolic");
+        i.section = "tree";
+        i.key = None;
+        i.depth = depth;
+        push_tree(rows, i, show_hidden);
+    }
+    if more {
+        // The rest are in the folder itself.
+        let mut i = place(gio::File::for_uri(&uri), "…", "folder-symbolic");
+        i.section = "tree";
+        i.key = None;
+        i.icon = None;
+        i.depth = depth;
+        rows.push(Row::Item(i));
+    }
+}
 
 /// Whether the side pane is laid out as Windows 11 Explorer's.
 pub fn explorer_layout() -> bool {
@@ -430,15 +475,44 @@ impl Sidebar {
                 };
                 let Some(s) = w.upgrade() else { return glib::Propagation::Proceed };
                 let row = l.focus_child().and_then(|c| c.downcast::<gtk::ListBoxRow>().ok()).or_else(|| l.selected_row());
-                let Some(Item { expander: Some(id), expanded, .. }) = row.and_then(|r| s.item_at(r.index())) else {
-                    return glib::Propagation::Proceed;
-                };
-                if expanded != open {
-                    toggle_expanded(id);
-                    // The rows are new: the focus goes back to this one.
-                    let at = s.rows.borrow().iter().position(|r| matches!(r, Row::Item(Item { expander: Some(x), .. }) if *x == id));
-                    if let Some(r) = at.and_then(|i| l.row_at_index(i as i32)) {
+                let Some(row) = row else { return glib::Propagation::Proceed };
+                let index = row.index();
+                let Some(item) = s.item_at(index) else { return glib::Propagation::Proceed };
+                let go = |i: i32| {
+                    if let Some(r) = l.row_at_index(i) {
+                        l.select_row(Some(&r));
                         r.grab_focus();
+                    }
+                };
+                match (&item.expander, item.expanded, open) {
+                    // Closed: Right opens it; open: Left folds it.
+                    (Some(id), false, true) | (Some(id), true, false) => {
+                        toggle_node(id);
+                        // The rows are new: the focus goes back to this one.
+                        let at = s.rows.borrow().iter().position(|r| matches!(r, Row::Item(Item { expander: Some(x), .. }) if x == id));
+                        if let Some(r) = at.and_then(|i| l.row_at_index(i as i32)) {
+                            r.grab_focus();
+                        }
+                    }
+                    // Open: Right goes to its first subfolder.
+                    (Some(_), true, true) => {
+                        if s.item_at(index + 1).is_some_and(|n| n.depth > item.depth) {
+                            go(index + 1);
+                        }
+                    }
+                    (None, _, true) => {}
+                    // Left goes up to the folder it's in.
+                    (_, _, false) => {
+                        if item.depth > 0 {
+                            let rows = s.rows.borrow();
+                            let parent = rows[..index as usize]
+                                .iter()
+                                .rposition(|r| matches!(r, Row::Item(i) if i.depth < item.depth));
+                            drop(rows);
+                            if let Some(p) = parent {
+                                go(p as i32);
+                            }
+                        }
                     }
                 }
                 glib::Propagation::Stop
@@ -520,9 +594,11 @@ impl Sidebar {
         pc.section = "pc";
         pc.key = None;
         pc.tooltip = Some(tr("This PC"));
-        pc.expander = Some("computer");
+        pc.expander = Some("computer".into());
         pc.expanded = expanded("computer");
         rows.push(Row::Item(pc));
+        // Drives, File System and network places open like folders.
+        let folder = |i: &Item| matches!(i.target, Target::Location(_)) && !i.trash;
         if expanded("computer") {
             let mut children = self.local_device_items();
             // File System and Trash (Explorer has no Recycle Bin here, but
@@ -537,20 +613,29 @@ impl Sidebar {
                         i
                     }),
             );
-            rows.extend(children.into_iter().map(|mut i| {
+            for mut i in children {
                 i.depth = 1;
-                Row::Item(i)
-            }));
+                if folder(&i) {
+                    push_tree(&mut rows, i, cfg.show_hidden);
+                } else {
+                    rows.push(Row::Item(i));
+                }
+            }
         }
         let mut net = network_item();
-        net.expander = Some("network");
+        net.expander = Some("network".into());
         net.expanded = expanded("network");
         rows.push(Row::Item(net));
         if expanded("network") {
-            rows.extend(network_bookmark_items().into_iter().map(|mut i| {
+            // Read only once opened, like every folder of the tree.
+            for mut i in network_bookmark_items() {
                 i.depth = 1;
-                Row::Item(i)
-            }));
+                if folder(&i) {
+                    push_tree(&mut rows, i, cfg.show_hidden);
+                } else {
+                    rows.push(Row::Item(i));
+                }
+            }
         }
         rows
     }
@@ -764,7 +849,7 @@ impl Sidebar {
         if explorer {
             // Explorer's tree: a column for the chevrons, children indented.
             hb.set_margin_start(8 + EXPLORER_INDENT * i32::from(item.depth));
-            match item.expander {
+            match item.expander.clone() {
                 Some(id) => {
                     let arrow = gtk::Image::from_icon_name(Some(if item.expanded { "pan-down-symbolic" } else { "pan-end-symbolic" }), gtk::IconSize::Menu);
                     arrow.set_pixel_size(12);
@@ -778,7 +863,7 @@ impl Sidebar {
                     // The chevron folds; the rest of the row opens the place.
                     chevron.connect_button_press_event(move |_, e| {
                         if e.button() == 1 && e.event_type() == gdk::EventType::ButtonPress {
-                            toggle_expanded(id);
+                            toggle_node(&id);
                         }
                         glib::Propagation::Stop
                     });
