@@ -78,6 +78,11 @@
 
   <!-- Each release gets a line, newest first (see BUILDING.md). -->
   <releases>
+    <release version="1.4.0" date="2026-11-28">
+      <description>
+        <p>Windows 11 File Explorer's look: Explorer's colours, title bar tabs, address row, command bar, navigation pane, This PC, home page and context menu, with Fluent icons on the buttons and Voyager's own folder and drive icons. One switch in Preferences turns the look on or off and installs or removes the Win11 icon theme.</p>
+      </description>
+    </release>
     <release version="1.3.0" date="2026-11-28">
       <description>
         <p>Takes over Arkha 1.3.0: a search can leave out subfolders, KDE's Ark works for dragging files out and for Extract Here and Compress, and split view and new tabs can open in the folders you choose.</p>
