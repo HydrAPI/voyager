@@ -817,7 +817,9 @@ impl Sidebar {
         hb.add(&label);
         // Explorer shows the pin of pinned folders all the time.
         if item.pinned {
-            let pin = gtk::Image::from_gicon(&gio::ThemedIcon::from_names(&["view-pin-symbolic", "pin-symbolic"]).upcast::<gio::Icon>(), gtk::IconSize::Menu);
+            let pin_icon: gio::Icon = gio::ThemedIcon::from_names(&["view-pin-symbolic", "pin-symbolic"]).upcast();
+            let pin = gtk::Image::from_gicon(&crate::icons::styled_icon(&pin_icon), gtk::IconSize::Menu);
+            pin.set_pixel_size(12);
             pin.style_context().add_class("dim-label");
             pin.style_context().add_class("sidebar-pin");
             hb.add(&pin);
@@ -1439,7 +1441,11 @@ impl Item {
 
 /// The icon in color, as Explorer's navigation pane has them: a themed
 /// icon's names without "-symbolic" first, the symbolic ones as fallback.
+/// With Windows 11 icons, Voyager's own (see icons::pane_icon).
 fn colored(icon: &gio::Icon) -> gio::Icon {
+    if let Some(own) = crate::icons::pane_icon(icon) {
+        return own;
+    }
     match icon.downcast_ref::<gio::ThemedIcon>() {
         Some(t) => {
             let names: Vec<String> = t.names().iter().map(|n| n.to_string()).collect();
@@ -1519,9 +1525,10 @@ fn divider_row() -> gtk::ListBoxRow {
     row.set_selectable(false);
     row.set_can_focus(false);
     row.style_context().add_class("sidebar-divider");
+    // The space around the line is the row's padding (see theme.rs), so
+    // the row itself draws nothing but the line.
     let sep = gtk::Separator::new(gtk::Orientation::Horizontal);
-    sep.set_margin_top(8);
-    sep.set_margin_bottom(8);
+    sep.set_valign(gtk::Align::Center);
     row.add(&sep);
     row
 }

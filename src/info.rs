@@ -197,8 +197,8 @@ impl InfoPanel {
 
     fn show_icon(&self, icon: Option<&gio::Icon>) {
         match icon {
-            Some(i) => self.image.set_from_gicon(i, gtk::IconSize::Dialog),
-            None => self.image.set_from_icon_name(Some("folder"), gtk::IconSize::Dialog),
+            Some(i) => self.image.set_from_gicon(&crate::icons::styled_icon(i), gtk::IconSize::Dialog),
+            None => self.image.set_from_icon_name(Some(crate::icons::styled("folder")), gtk::IconSize::Dialog),
         }
         self.image.set_pixel_size(128);
         self.image.show();

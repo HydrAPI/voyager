@@ -67,7 +67,16 @@ list.voyager-sidebar row.sidebar-row:selected label, list.voyager-sidebar row.si
 list.voyager-sidebar row { padding: 0; }
 list.voyager-sidebar row:not(.sidebar-row) { margin: 0 6px; }
 list.voyager-sidebar label.sidebar-heading { font-weight: normal; }
-list.voyager-sidebar row.sidebar-divider separator { background-color: @borders; min-height: 1px; margin-left: 8px; margin-right: 8px; }
+/* The dividers between the groups: a 1px line with space around it, the
+   row itself invisible. */
+list.voyager-sidebar row.sidebar-divider, list.voyager-sidebar row.sidebar-divider:hover,
+list.voyager-sidebar row.sidebar-divider:selected, list.voyager-sidebar row.sidebar-divider:focus {
+    background-color: transparent; background-image: none; border: none; border-radius: 0; box-shadow: none; outline: none;
+    min-height: 0; margin: 0; padding: 6px 12px;
+}
+list.voyager-sidebar row.sidebar-divider separator {
+    background-color: @borders; background-image: none; border: none; min-height: 1px; margin: 0; padding: 0;
+}
 
 /* ---- file views */
 iconview.view:selected, iconview.view:selected:focus, iconview.view.cell:selected, iconview.view.cell:selected:focus {
@@ -317,6 +326,17 @@ list.voyager-sidebar row.sidebar-row:selected:hover {
 list.voyager-sidebar row label, list.voyager-sidebar row.sidebar-row:selected label,
 list.voyager-sidebar row.sidebar-row:selected image { color: @w_text; }
 list.voyager-sidebar label.sidebar-heading { font-weight: normal; color: @w_text; font-size: 1em; }
+list.voyager-sidebar row image.sidebar-pin, list.voyager-sidebar row.sidebar-row:selected image.sidebar-pin { color: @w_dim; }
+/* The dividers between the groups: Explorer's 1px line, 6px space above
+   and below and 12px in from the sides, the row itself invisible. */
+list.voyager-sidebar row.sidebar-divider, list.voyager-sidebar row.sidebar-divider:hover,
+list.voyager-sidebar row.sidebar-divider:selected, list.voyager-sidebar row.sidebar-divider:focus {
+    background-color: transparent; background-image: none; border: none; border-radius: 0; box-shadow: none; outline: none;
+    min-height: 0; margin: 0; padding: 6px 12px;
+}
+list.voyager-sidebar row.sidebar-divider separator {
+    background-color: @w_border; background-image: none; border: none; min-height: 1px; margin: 0; padding: 0;
+}
 
 /* ---- file views */
 treeview.view:hover, iconview.view:hover, iconview.view.cell:hover { background-color: @w_item_hover; }

@@ -1641,22 +1641,53 @@ pub fn styled_icon(icon: &gio::Icon) -> gio::Icon {
         return icon.clone();
     };
     let names: Vec<String> = themed.names().iter().map(|n| n.to_string()).collect();
-    match styled_names(&names) {
-        Some(names) => {
-            let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-            gio::ThemedIcon::from_names(&refs).upcast()
-        }
+    match own_for(&names).filter(|own| has_own(own)) {
+        Some(own) => gio::ThemedIcon::new(own).upcast(),
         None => icon.clone(),
     }
 }
 
-/// `names` (a themed icon's, best first) with Voyager's own icon for the
-/// first one it has one for put in front; None when it has none.
-fn styled_names(names: &[String]) -> Option<Vec<String>> {
-    let own = names.iter().find_map(|n| own_icon(n))?;
-    let mut out = vec![own.to_string()];
-    out.extend(names.iter().cloned());
-    Some(out)
+/// Whether the icon theme finds Voyager's own icon `own`. GTK looks a
+/// themed icon's names up theme by theme, not name by name, so the
+/// theme's "folder" would win over "voyager-folder" (which is in hicolor,
+/// looked in last) if both were names of one icon: the own icon goes
+/// alone when the theme finds it, the theme's names when it doesn't.
+fn has_own(own: &str) -> bool {
+    gtk::IconTheme::default().is_some_and(|t| t.has_icon(own))
+}
+
+/// Voyager's own icon for the first of `names` (a themed icon's, best
+/// first) it has one for.
+fn own_for(names: &[String]) -> Option<&'static str> {
+    names.iter().find_map(|n| own_icon(n))
+}
+
+/// The navigation pane's own icon for the theme's `name` (with or without
+/// "-symbolic"), as Explorer's pane has them: the yellow folders for
+/// folders, Fluent UI icons for Home, This PC, Network and drives.
+fn pane_own(name: &str) -> Option<&'static str> {
+    let base = name.strip_suffix("-symbolic").unwrap_or(name);
+    match base {
+        "user-home" | "go-home" | "folder-home" => Some("voyager-home-symbolic"),
+        "computer" => Some("voyager-this-pc-symbolic"),
+        "network-workgroup" | "network-server" | "network-wired" | "folder-remote" => Some("voyager-network-symbolic"),
+        "user-trash" | "user-trash-full" => Some("voyager-trash-symbolic"),
+        "starred" | "emblem-favorite" => Some("voyager-star-symbolic"),
+        b if b.starts_with("drive-") || b.starts_with("media-") => Some("voyager-drive-symbolic"),
+        b => own_icon(b).filter(|o| !o.ends_with("-symbolic")),
+    }
+}
+
+/// The navigation pane's icon for a place's `icon` (often symbolic):
+/// Voyager's own one (see pane_own) when the Icons setting is Windows 11
+/// and the theme finds it; None otherwise.
+pub fn pane_icon(icon: &gio::Icon) -> Option<gio::Icon> {
+    if !OWN_STYLE.with(|s| s.get()) {
+        return None;
+    }
+    let themed = icon.downcast_ref::<gio::ThemedIcon>()?;
+    let own = themed.names().iter().find_map(|n| pane_own(n))?;
+    has_own(own).then(|| gio::ThemedIcon::new(own).upcast())
 }
 
 /// `own` (one of Voyager's own icons) when the Icons setting is Windows 11,
@@ -1673,9 +1704,22 @@ mod style_tests {
     #[test]
     fn folders_get_the_yellow_folder_first() {
         let names: Vec<String> = ["folder-documents", "folder"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(styled_names(&names).unwrap(), ["voyager-folder-documents", "folder-documents", "folder"]);
+        assert_eq!(own_for(&names), Some("voyager-folder-documents"));
         let names: Vec<String> = ["text-plain", "text-x-generic"].iter().map(|s| s.to_string()).collect();
-        assert!(styled_names(&names).is_none());
+        assert!(own_for(&names).is_none());
+    }
+
+    #[test]
+    fn the_pane_gets_yellow_folders_and_fluent_places() {
+        assert_eq!(pane_own("folder-pictures-symbolic"), Some("voyager-folder-pictures"));
+        assert_eq!(pane_own("folder-symbolic"), Some("voyager-folder"));
+        assert_eq!(pane_own("user-desktop-symbolic"), Some("voyager-folder-desktop"));
+        assert_eq!(pane_own("folder-download-symbolic"), Some("voyager-folder-downloads"));
+        assert_eq!(pane_own("user-home-symbolic"), Some("voyager-home-symbolic"));
+        assert_eq!(pane_own("computer-symbolic"), Some("voyager-this-pc-symbolic"));
+        assert_eq!(pane_own("network-workgroup-symbolic"), Some("voyager-network-symbolic"));
+        assert_eq!(pane_own("drive-removable-media-usb-symbolic"), Some("voyager-drive-symbolic"));
+        assert_eq!(pane_own("text-x-generic"), None);
     }
 
     #[test]

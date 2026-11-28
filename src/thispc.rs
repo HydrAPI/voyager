@@ -253,7 +253,7 @@ impl ThisPc {
             let tile = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             tile.set_size_request(if drive { 270 } else { 220 }, -1);
             let img = match &t.icon {
-                Some(i) => gtk::Image::from_gicon(i, gtk::IconSize::Dialog),
+                Some(i) => gtk::Image::from_gicon(&crate::icons::styled_icon(i), gtk::IconSize::Dialog),
                 None => gtk::Image::from_icon_name(Some(crate::icons::styled("folder")), gtk::IconSize::Dialog),
             };
             img.set_pixel_size(48);

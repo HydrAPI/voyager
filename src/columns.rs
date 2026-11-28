@@ -365,6 +365,7 @@ impl Column {
                     let is_dir = matches!(info.file_type(), gio::FileType::Directory | gio::FileType::Mountable);
                     let uri = folder.child(info.name()).uri().to_string();
                     let icon = crate::icons::item_icon(&info, &[]).unwrap_or_else(|| gio::ThemedIcon::new("text-x-generic").upcast());
+                    let icon = crate::icons::styled_icon(&icon);
                     rows.push((icon, name, uri, is_dir));
                 }
             }
